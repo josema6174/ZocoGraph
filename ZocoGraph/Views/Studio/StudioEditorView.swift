@@ -99,10 +99,10 @@ public struct StudioEditorView: View {
             // Botón mantener presionado para comparar Antes / Después
             Image(systemName: "rectangle.on.rectangle")
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(viewModel.isComparingOriginal ? StudioTheme.background : StudioTheme.textPrimary)
+                .foregroundStyle(viewModel.isComparingOriginal ? StudioTheme.onAccent : StudioTheme.textPrimary)
                 .frame(width: 38, height: 38)
                 .background(
-                    Circle().fill(viewModel.isComparingOriginal ? Color.white : StudioTheme.surface)
+                    Circle().fill(viewModel.isComparingOriginal ? StudioTheme.accent : StudioTheme.surface)
                 )
                 .overlay {
                     Circle().stroke(
@@ -145,11 +145,11 @@ public struct StudioEditorView: View {
                 showExportSheet = true
             } label: {
                 Text("Exportar")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(StudioTheme.background)
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(StudioTheme.onAccent)
                     .padding(.horizontal, 18)
                     .frame(height: 38)
-                    .background(Color.white, in: Capsule())
+                    .background(StudioTheme.accent, in: Capsule())
             }
             .buttonStyle(.plain)
             .disabled(viewModel.isSegmenting || viewModel.sessionInfo == nil)
@@ -235,14 +235,14 @@ public struct StudioEditorView: View {
         ZStack {
             if isSnappedCenterX {
                 Rectangle()
-                    .fill(Color.white.opacity(0.55))
-                    .frame(width: 1)
+                    .fill(StudioTheme.accent.opacity(0.85))
+                    .frame(width: 1.2)
                     .frame(maxHeight: .infinity)
             }
             if isSnappedCenterY {
                 Rectangle()
-                    .fill(Color.white.opacity(0.55))
-                    .frame(height: 1)
+                    .fill(StudioTheme.accent.opacity(0.85))
+                    .frame(height: 1.2)
                     .frame(maxWidth: .infinity)
             }
         }
@@ -404,17 +404,17 @@ public struct StudioEditorView: View {
                         Text(tab.title)
                             .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
                     }
-                    .foregroundStyle(isSelected ? StudioTheme.textPrimary : StudioTheme.textMuted)
+                    .foregroundStyle(isSelected ? StudioTheme.accent : StudioTheme.textMuted)
                     .frame(maxWidth: .infinity)
                     .frame(height: 52)
                     .background(
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(isSelected ? StudioTheme.surface : Color.clear)
+                            .fill(isSelected ? StudioTheme.elevatedSurface : Color.clear)
                     )
                     .overlay {
                         if isSelected {
                             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .stroke(StudioTheme.border, lineWidth: 1)
+                                .stroke(StudioTheme.accentBorder, lineWidth: 1)
                         }
                     }
                 }

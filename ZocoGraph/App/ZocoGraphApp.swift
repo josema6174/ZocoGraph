@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// Contenedor raíz de navegación entre Captura y Estudio Interactivo.
+/// Contenedor raíz de navegación entre Pantalla de Inicio (Demo), Captura y Estudio Interactivo.
 private struct RootStudioContainerView: View {
     @State private var captureViewModel = CaptureViewModel()
     @State private var studioViewModel: StudioViewModel?
+    @State private var hasDismissedWelcome = false
     @State private var isEditing = false
     @State private var initializationError: StudioError?
 
@@ -16,27 +17,44 @@ private struct RootStudioContainerView: View {
                         .foregroundStyle(.red)
                     Text("No se pudo iniciar ZocoGraph")
                         .font(.headline)
+                        .foregroundStyle(StudioTheme.textPrimary)
                     Text(initializationError.localizedDescription)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(StudioTheme.textSecondary)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 28)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(StudioTheme.background.ignoresSafeArea())
+            } else if !hasDismissedWelcome {
+                WelcomeDemoView {
+                    withAnimation(.easeInOut(duration: 0.28)) {
+                        hasDismissedWelcome = true
+                    }
+                }
+                .transition(.opacity)
             } else if isEditing, let studioViewModel {
                 StudioEditorView(viewModel: studioViewModel) {
-                    isEditing = false
+                    withAnimation(.easeInOut(duration: 0.22)) {
+                        isEditing = false
+                    }
                 }
+                .transition(.opacity)
             } else {
                 CameraCaptureView(viewModel: captureViewModel) { imageData in
                     guard let studioViewModel else { return }
-                    isEditing = true
+                    withAnimation(.easeInOut(duration: 0.22)) {
+                        isEditing = true
+                    }
                     Task {
                         await studioViewModel.loadProductImage(data: imageData)
                     }
                 }
+                .transition(.opacity)
             }
         }
         .preferredColorScheme(.dark)
+        .tint(StudioTheme.accent)
         .task {
             if studioViewModel == nil && initializationError == nil {
                 do {

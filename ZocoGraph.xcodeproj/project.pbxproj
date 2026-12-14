@@ -22,6 +22,7 @@
 		4C4834784BA064F797D18B6C /* CameraService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B40E1A8EF9C6AD3680E7AF76 /* CameraService.swift */; };
 		5452685A21027E0B4644B018 /* BackgroundGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AB269A6A69EDD7504D3EBB1 /* BackgroundGenerator.swift */; };
 		5D7169B6DC55CB96A8D806C0 /* CameraCaptureView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D402AE3114CCA6DC1FE4B232 /* CameraCaptureView.swift */; };
+		60C2E118C7D08FAB36DBCDA1 /* WelcomeDemoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFE54C75FBF4B675C81020D4 /* WelcomeDemoView.swift */; };
 		6325F919A194C0DE54F42E3A /* ExportSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F06024EF2CC0761843A4784 /* ExportSheetView.swift */; };
 		6B84B2511D00D876824D247A /* ShadowControlsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4ABA4214037E045703F1A53C /* ShadowControlsView.swift */; };
 		6EBCC377C956F1D5EF8F1D09 /* GridLevelOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = F893F9D7E91B7D9D41FE0ABF /* GridLevelOverlay.swift */; };
@@ -82,6 +83,7 @@
 		C46F3EAAE36332115E034890 /* MetalPreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MetalPreviewView.swift; path = ZocoGraph/Views/Studio/MetalPreviewView.swift; sourceTree = SOURCE_ROOT; };
 		CC0DE3296708ED3C625D32DA /* CartesianTouchPad.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CartesianTouchPad.swift; path = ZocoGraph/Views/Studio/Controls/CartesianTouchPad.swift; sourceTree = SOURCE_ROOT; };
 		CC215840ECF01E706E4724DF /* MaskRefinementFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MaskRefinementFilter.swift; path = ZocoGraph/Engine/MaskRefinementFilter.swift; sourceTree = SOURCE_ROOT; };
+		CFE54C75FBF4B675C81020D4 /* WelcomeDemoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WelcomeDemoView.swift; path = ZocoGraph/Views/Welcome/WelcomeDemoView.swift; sourceTree = SOURCE_ROOT; };
 		D402AE3114CCA6DC1FE4B232 /* CameraCaptureView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CameraCaptureView.swift; path = ZocoGraph/Views/Capture/CameraCaptureView.swift; sourceTree = SOURCE_ROOT; };
 		D58625E50B53B0E42C405338 /* AspectRatioPreset.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AspectRatioPreset.swift; path = ZocoGraph/Models/AspectRatioPreset.swift; sourceTree = SOURCE_ROOT; };
 		D58E64FEA5BE5E47F992127F /* ShadowComposer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ShadowComposer.swift; path = ZocoGraph/Engine/ShadowComposer.swift; sourceTree = SOURCE_ROOT; };
@@ -223,6 +225,14 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
+		9719A5E0910E28669DA60F42 /* Welcome */ = {
+			isa = PBXGroup;
+			children = (
+				CFE54C75FBF4B675C81020D4 /* WelcomeDemoView.swift */,
+			);
+			name = Welcome;
+			sourceTree = "<group>";
+		};
 		AA8C72E9C65894AD09EC8385 /* Shaders */ = {
 			isa = PBXGroup;
 			children = (
@@ -281,6 +291,7 @@
 		F7C68255EABEF0A1C4315D3C /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				9719A5E0910E28669DA60F42 /* Welcome */,
 				E5A147C50D4208063CDE91C3 /* Capture */,
 				72F3F94A9FC2932EFFFF0D10 /* Studio */,
 				522D6C9F3C21D0823F7FBB30 /* Export */,
@@ -434,6 +445,7 @@
 				4C4834784BA064F797D18B6C /* CameraService.swift in Sources */,
 				5452685A21027E0B4644B018 /* BackgroundGenerator.swift in Sources */,
 				5D7169B6DC55CB96A8D806C0 /* CameraCaptureView.swift in Sources */,
+				60C2E118C7D08FAB36DBCDA1 /* WelcomeDemoView.swift in Sources */,
 				6325F919A194C0DE54F42E3A /* ExportSheetView.swift in Sources */,
 				6B84B2511D00D876824D247A /* ShadowControlsView.swift in Sources */,
 				6EBCC377C956F1D5EF8F1D09 /* GridLevelOverlay.swift in Sources */,

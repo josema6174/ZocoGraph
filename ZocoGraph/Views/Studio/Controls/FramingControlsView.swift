@@ -35,13 +35,14 @@ public struct FramingControlsView: View {
                     HStack(spacing: 8) {
                         Image(systemName: "viewfinder")
                             .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(StudioTheme.accent)
                         Text("Centrar")
                             .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(StudioTheme.textPrimary)
                     }
-                    .foregroundStyle(StudioTheme.textPrimary)
                     .frame(maxWidth: .infinity)
                     .frame(height: 44)
-                    .background(StudioTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .background(StudioTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .overlay {
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
                             .stroke(StudioTheme.border, lineWidth: 1)
@@ -71,18 +72,18 @@ public struct FramingControlsView: View {
                 VStack(spacing: 1) {
                     Text(preset.displayName)
                         .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(isSelected ? StudioTheme.background : StudioTheme.textPrimary)
+                        .foregroundStyle(isSelected ? StudioTheme.onAccent : StudioTheme.textPrimary)
                     Text(preset.subtitle)
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(
-                            isSelected ? StudioTheme.background.opacity(0.75) : StudioTheme.textSecondary
+                            isSelected ? StudioTheme.onAccent.opacity(0.78) : StudioTheme.textSecondary
                         )
                 }
             }
             .frame(width: 78, height: 74)
             .background(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(isSelected ? Color.white : StudioTheme.surface)
+                    .fill(isSelected ? StudioTheme.accent : StudioTheme.surface)
             )
             .overlay {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -99,7 +100,7 @@ public struct FramingControlsView: View {
 
         return RoundedRectangle(cornerRadius: 3, style: .continuous)
             .stroke(
-                isSelected ? StudioTheme.background : StudioTheme.textPrimary.opacity(0.75),
+                isSelected ? StudioTheme.onAccent : StudioTheme.textPrimary.opacity(0.75),
                 lineWidth: 1.5
             )
             .frame(width: max(width, 9), height: max(height, 9))

@@ -80,7 +80,7 @@ public struct CameraCaptureView: View {
 
     public var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
+            StudioTheme.background.ignoresSafeArea()
 
             cameraStage
 
@@ -196,88 +196,131 @@ public struct CameraCaptureView: View {
     ) -> some View {
         VStack(spacing: 16) {
             Image(systemName: icon)
-                .font(.system(size: 44))
-                .foregroundStyle(.white)
+                .font(.system(size: 38, weight: .semibold))
+                .foregroundStyle(StudioTheme.accent)
+                .frame(width: 72, height: 72)
+                .background(StudioTheme.accent.opacity(0.14), in: Circle())
 
             Text(title)
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(.white)
+                .font(.system(size: 20, weight: .bold))
+                .foregroundStyle(StudioTheme.textPrimary)
 
             Text(subtitle)
-                .font(.subheadline)
-                .foregroundStyle(.white.opacity(0.75))
+                .font(.system(size: 14))
+                .foregroundStyle(StudioTheme.textSecondary)
                 .multilineTextAlignment(.center)
-                .padding(.horizontal, 28)
+                .padding(.horizontal, 12)
 
             HStack(spacing: 12) {
                 if showSettingsButton, let settingsURL = URL(string: UIApplication.openSettingsURLString) {
                     Link(destination: settingsURL) {
                         Label("Abrir Ajustes", systemImage: "gear")
-                            .font(.subheadline.weight(.semibold))
+                            .font(.system(size: 14, weight: .semibold))
                             .padding(.horizontal, 16)
-                            .padding(.vertical, 10)
-                            .background(.white.opacity(0.18), in: Capsule())
-                            .foregroundStyle(.white)
+                            .padding(.vertical, 11)
+                            .background(StudioTheme.elevatedSurface, in: Capsule())
+                            .overlay {
+                                Capsule().stroke(StudioTheme.border, lineWidth: 1)
+                            }
+                            .foregroundStyle(StudioTheme.textPrimary)
                     }
                 }
 
                 PhotosPicker(selection: $selectedPickerItem, matching: .images) {
                     Label("Importar Foto", systemImage: "photo.stack")
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 10)
-                        .background(Color.white, in: Capsule())
-                        .foregroundStyle(.black)
+                        .font(.system(size: 14, weight: .bold))
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 11)
+                        .background(StudioTheme.accent, in: Capsule())
+                        .foregroundStyle(StudioTheme.onAccent)
                 }
             }
             .padding(.top, 4)
         }
         .padding(24)
+        .background(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .fill(StudioTheme.surface)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .fill(StudioTheme.glassHighlight)
+                }
+        )
+        .overlay {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .stroke(StudioTheme.border, lineWidth: 1)
+        }
+        .padding(.horizontal, 24)
     }
 
     private var topToolbar: some View {
         HStack {
-            Text("ZocoGraph")
-                .font(.headline.weight(.bold))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(.black.opacity(0.45), in: Capsule())
+            HStack(spacing: 8) {
+                Image("ZocoLogo")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 24, height: 24)
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+
+                Text("ZocoGraph")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(StudioTheme.textPrimary)
+
+                ZocoDemoBadge(compact: true)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(StudioTheme.surface.opacity(0.88), in: Capsule())
+            .overlay {
+                Capsule().stroke(StudioTheme.border, lineWidth: 1)
+            }
 
             Spacer()
 
-            HStack(spacing: 12) {
+            HStack(spacing: 10) {
                 if viewModel.cameraState == .ready {
                     Button {
+                        StudioHaptics.selection()
                         viewModel.cycleFlashMode()
                     } label: {
                         Image(systemName: viewModel.flashMode.iconName)
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(.white)
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(viewModel.flashMode == .off ? StudioTheme.textPrimary : StudioTheme.accent)
                             .frame(width: 38, height: 38)
-                            .background(.black.opacity(0.45), in: Circle())
+                            .background(StudioTheme.surface.opacity(0.88), in: Circle())
+                            .overlay {
+                                Circle().stroke(StudioTheme.border, lineWidth: 1)
+                            }
                     }
                     .accessibilityLabel("Cambiar modo de flash")
 
                     Button {
+                        StudioHaptics.selection()
                         viewModel.showGrid.toggle()
                     } label: {
                         Image(systemName: "grid")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(viewModel.showGrid ? .yellow : .white)
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(viewModel.showGrid ? StudioTheme.accent : StudioTheme.textPrimary)
                             .frame(width: 38, height: 38)
-                            .background(.black.opacity(0.45), in: Circle())
+                            .background(StudioTheme.surface.opacity(0.88), in: Circle())
+                            .overlay {
+                                Circle().stroke(StudioTheme.border, lineWidth: 1)
+                            }
                     }
                     .accessibilityLabel("Mostrar retícula")
 
                     Button {
+                        StudioHaptics.selection()
                         viewModel.showLeveler.toggle()
                     } label: {
                         Image(systemName: "level")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(viewModel.showLeveler ? .yellow : .white)
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(viewModel.showLeveler ? StudioTheme.accent : StudioTheme.textPrimary)
                             .frame(width: 38, height: 38)
-                            .background(.black.opacity(0.45), in: Circle())
+                            .background(StudioTheme.surface.opacity(0.88), in: Circle())
+                            .overlay {
+                                Circle().stroke(StudioTheme.border, lineWidth: 1)
+                            }
                     }
                     .accessibilityLabel("Mostrar nivelador")
                 }
@@ -291,19 +334,25 @@ public struct CameraCaptureView: View {
             PhotosPicker(selection: $selectedPickerItem, matching: .images) {
                 VStack(spacing: 4) {
                     Image(systemName: "photo.on.rectangle")
-                        .font(.system(size: 22, weight: .medium))
+                        .font(.system(size: 20, weight: .medium))
+                        .foregroundStyle(StudioTheme.accent)
                     Text("Galería")
-                        .font(.caption2.weight(.medium))
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(StudioTheme.textPrimary)
                 }
-                .foregroundStyle(.white)
-                .frame(width: 64, height: 64)
-                .background(.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 16))
+                .frame(width: 68, height: 64)
+                .background(StudioTheme.surface.opacity(0.92), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .stroke(StudioTheme.border, lineWidth: 1)
+                }
             }
 
             Spacer()
 
-            // Botón de disparo de cámara
+            // Botón de disparo de cámara con aro lima Zoco
             Button {
+                StudioHaptics.mediumImpact()
                 Task {
                     await viewModel.capturePhoto { data in
                         onImageSelected(data)
@@ -312,10 +361,13 @@ public struct CameraCaptureView: View {
             } label: {
                 ZStack {
                     Circle()
-                        .stroke(Color.white, lineWidth: 4)
-                        .frame(width: 76, height: 76)
+                        .stroke(
+                            viewModel.cameraState == .ready ? StudioTheme.accent : StudioTheme.border,
+                            lineWidth: 3.5
+                        )
+                        .frame(width: 78, height: 78)
                     Circle()
-                        .fill(viewModel.cameraState == .ready ? Color.white : Color.white.opacity(0.35))
+                        .fill(viewModel.cameraState == .ready ? StudioTheme.textPrimary : StudioTheme.textMuted.opacity(0.35))
                         .frame(width: 62, height: 62)
                 }
             }
@@ -324,16 +376,21 @@ public struct CameraCaptureView: View {
 
             Spacer()
 
-            // Indicador 100% On-Device
+            // Indicador 100% Local
             VStack(spacing: 4) {
-                Image(systemName: "cpu")
+                Image(systemName: "lock.shield")
                     .font(.system(size: 18, weight: .medium))
-                Text("On-Device")
-                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(StudioTheme.textSecondary)
+                Text("Offline")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(StudioTheme.textSecondary)
             }
-            .foregroundStyle(.white.opacity(0.75))
-            .frame(width: 64, height: 64)
-            .background(.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 16))
+            .frame(width: 68, height: 64)
+            .background(StudioTheme.surface.opacity(0.75), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .stroke(StudioTheme.border, lineWidth: 1)
+            }
         }
         .padding(.bottom, 12)
     }

@@ -71,21 +71,21 @@ public struct CartesianTouchPad: View {
                 // Grilla fina de referencia y ejes centrales cruzados
                 referenceGrid(size: size)
 
-                // Brillo sutil bajo el selector para respuesta visual inmediata
+                // Brillo sutil lima Zoco bajo el selector para respuesta visual inmediata
                 if !isDimmed {
                     Circle()
                         .fill(
                             RadialGradient(
                                 colors: [
-                                    Color.white.opacity(isDragging ? 0.16 : 0.09),
+                                    StudioTheme.accent.opacity(isDragging ? 0.30 : 0.16),
                                     Color.clear
                                 ],
                                 center: .center,
                                 startRadius: 4,
-                                endRadius: 42
+                                endRadius: 44
                             )
                         )
-                        .frame(width: 84, height: 84)
+                        .frame(width: 88, height: 88)
                         .position(x: puckX, y: puckY)
                         .allowsHitTesting(false)
                 }
@@ -102,7 +102,7 @@ public struct CartesianTouchPad: View {
             .overlay {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .stroke(
-                        isDragging ? Color.white.opacity(0.18) : StudioTheme.border,
+                        isDragging ? StudioTheme.accentBorder : StudioTheme.border,
                         lineWidth: 1
                     )
             }
@@ -203,20 +203,28 @@ public struct CartesianTouchPad: View {
     }
 
     private func labelColor(intensity: Double) -> Color {
-        let baseOpacity = isDimmed ? 0.22 : 0.40
-        let boost = isDimmed ? 0.0 : intensity * 0.45
-        return Color.white.opacity(min(baseOpacity + boost, 0.90))
+        if isDimmed {
+            return StudioTheme.textMuted.opacity(0.45)
+        }
+        if intensity > 0.25 {
+            return StudioTheme.accentBright.opacity(min(0.65 + intensity * 0.35, 1.0))
+        }
+        return StudioTheme.textSecondary.opacity(0.72)
     }
 
     private var puckView: some View {
         ZStack {
             Circle()
-                .fill(Color.white.opacity(0.18))
-                .frame(width: isDragging ? 34 : 28, height: isDragging ? 34 : 28)
+                .fill(StudioTheme.accent.opacity(isDragging ? 0.34 : 0.22))
+                .frame(width: isDragging ? 36 : 28, height: isDragging ? 36 : 28)
 
             Circle()
-                .fill(Color.white)
+                .fill(StudioTheme.accent)
                 .frame(width: isDragging ? 18 : 16, height: isDragging ? 18 : 16)
+                .overlay {
+                    Circle()
+                        .stroke(StudioTheme.onAccent.opacity(0.25), lineWidth: 1)
+                }
                 .shadow(color: .black.opacity(0.45), radius: 5, y: 2)
         }
         .animation(.spring(response: 0.22, dampingFraction: 0.78), value: isDragging)

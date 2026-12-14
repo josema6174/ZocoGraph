@@ -88,43 +88,53 @@ public struct ExportSheetView: View {
                 if viewModel.didSaveToPhotos {
                     Section {
                         Label("Imagen guardada en tu Fototeca", systemImage: "checkmark.circle.fill")
-                            .foregroundStyle(.green)
+                            .foregroundStyle(StudioTheme.accent)
                     }
                 }
 
                 Section {
                     Button {
+                        StudioHaptics.mediumImpact()
                         Task { await viewModel.saveExportToPhotoLibrary() }
                     } label: {
                         HStack {
                             Spacer()
                             if viewModel.isSavingToPhotos {
                                 ProgressView()
+                                    .tint(StudioTheme.onAccent)
                                     .padding(.trailing, 6)
                             }
                             Label("Guardar en Fototeca", systemImage: "square.and.arrow.down")
-                                .font(.headline)
+                                .font(.system(size: 15, weight: .bold))
                             Spacer()
                         }
+                        .foregroundStyle(StudioTheme.onAccent)
+                        .padding(.vertical, 6)
                     }
+                    .listRowBackground(StudioTheme.accent)
                     .disabled(viewModel.isExporting || viewModel.isSavingToPhotos)
 
                     if let artifact = viewModel.exportedArtifact {
                         ShareLink(
                             item: artifact.fileURL,
                             subject: Text("Foto de Producto — ZocoGraph"),
-                            message: Text("Creada 100% on-device con ZocoGraph")
+                            message: Text("Creada con ZocoGraph")
                         ) {
                             HStack {
                                 Spacer()
-                                Label("Compartir Archivo Full-Res", systemImage: "square.and.arrow.up")
-                                    .font(.headline)
+                                Label("Compartir Imagen", systemImage: "square.and.arrow.up")
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .foregroundStyle(StudioTheme.textPrimary)
                                 Spacer()
                             }
+                            .padding(.vertical, 4)
                         }
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(StudioTheme.background)
+            .tint(StudioTheme.accent)
             .navigationTitle("Exportar")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

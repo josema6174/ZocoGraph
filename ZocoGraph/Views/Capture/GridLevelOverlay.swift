@@ -48,7 +48,7 @@ public struct GridLevelOverlay: View {
 
     private func horizonLevelIndicator(size: CGSize) -> some View {
         let isLevel = reading.isHorizonLevel || reading.isFlatLayLevel
-        let accentColor: Color = isLevel ? .green : .yellow.opacity(0.9)
+        let accentColor: Color = isLevel ? StudioTheme.accent : StudioTheme.textPrimary.opacity(0.85)
 
         return ZStack {
             // Referencia fija horizontal

@@ -132,7 +132,7 @@ public struct BackgroundControlsView: View {
                 .overlay {
                     Circle()
                         .stroke(
-                            isSelected ? Color.white : StudioTheme.border,
+                            isSelected ? StudioTheme.accent : StudioTheme.border,
                             lineWidth: isSelected ? 2.5 : 1
                         )
                 }
@@ -246,7 +246,7 @@ public struct BackgroundControlsView: View {
                     .overlay {
                         RoundedRectangle(cornerRadius: 16, style: .continuous)
                             .stroke(
-                                isSelected ? Color.white : StudioTheme.border,
+                                isSelected ? StudioTheme.accent : StudioTheme.border,
                                 lineWidth: isSelected ? 2.5 : 1
                             )
                     }
@@ -279,7 +279,7 @@ public struct BackgroundControlsView: View {
                     .overlay {
                         RoundedRectangle(cornerRadius: 16, style: .continuous)
                             .stroke(
-                                isSelected ? Color.white : StudioTheme.border,
+                                isSelected ? StudioTheme.accent : StudioTheme.border,
                                 lineWidth: isSelected ? 2.5 : 1
                             )
                     }
