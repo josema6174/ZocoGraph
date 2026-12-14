@@ -18,12 +18,27 @@ extension StudioColor {
             self = .pureWhite
         }
     }
+
+    /// Luminancia percibida aproximada `[0, 1]` para armonizar automáticamente el Light Wrap.
+    var perceivedLuminance: Double {
+        0.2126 * red + 0.7152 * green + 0.0722 * blue
+    }
 }
 
-/// Controles de fondo: colores sólidos de estudio, degradados, texturas y transparencia.
+private enum BackgroundCategory: String, CaseIterable, Identifiable {
+    case studio = "Estudio"
+    case gradients = "Degradados"
+    case surfaces = "Superficies"
+
+    var id: String { rawValue }
+}
+
+/// Pestaña `Fondo` sin scroll vertical:
+/// fila de categorías en píldoras + única fila horizontal con muestras grandes y `Sin fondo` fijo primero.
 public struct BackgroundControlsView: View {
     @Binding public var style: BackgroundStyle
 
+    @State private var selectedCategory: BackgroundCategory = .studio
     @State private var customColor: Color = .white
 
     public init(style: Binding<BackgroundStyle>) {
@@ -31,84 +46,108 @@ public struct BackgroundControlsView: View {
     }
 
     public var body: some View {
-        ScrollView(.vertical, showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 14) {
-                sectionHeader("Colores de Estudio")
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 10) {
-                        transparentChip
-
-                        ForEach(BackgroundPreset.solidPresets) { preset in
-                            solidChip(preset)
-                        }
-
-                        ColorPicker("", selection: $customColor, supportsOpacity: false)
-                            .labelsHidden()
-                            .frame(width: 44, height: 44)
-                            .background(Color.white.opacity(0.08), in: Circle())
-                            .onChange(of: customColor) { _, newColor in
-                                style = .solid(StudioColor(swiftUIColor: newColor))
-                            }
-                    }
-                    .padding(.vertical, 2)
-                }
-
-                sectionHeader("Degradados Suaves")
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 10) {
-                        ForEach(BackgroundPreset.gradientPresets) { preset in
-                            gradientChip(preset)
-                        }
-                    }
-                    .padding(.vertical, 2)
-                }
-
-                sectionHeader("Superficies de Estudio")
-                HStack(spacing: 10) {
-                    ForEach(BackgroundPreset.texturePresets) { preset in
-                        textureChip(preset)
+        VStack(spacing: 16) {
+            // Fila superior: píldoras de categoría
+            HStack(spacing: 8) {
+                ForEach(BackgroundCategory.allCases) { category in
+                    StudioPillButton(
+                        title: category.rawValue,
+                        isSelected: selectedCategory == category
+                    ) {
+                        selectedCategory = category
                     }
                 }
+                Spacer(minLength: 0)
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 10)
+
+            // Fila única horizontal de muestras grandes con `Sin fondo` fijo al inicio
+            HStack(spacing: 0) {
+                transparentSwatch
+                    .padding(.leading, 16)
+                    .padding(.trailing, 12)
+
+                Rectangle()
+                    .fill(StudioTheme.border)
+                    .frame(width: 1, height: 48)
+                    .padding(.bottom, 16)
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 12) {
+                        switch selectedCategory {
+                        case .studio:
+                            ForEach(BackgroundPreset.solidPresets) { preset in
+                                solidSwatch(preset)
+                            }
+                            customColorSwatch
+
+                        case .gradients:
+                            ForEach(BackgroundPreset.gradientPresets) { preset in
+                                gradientSwatch(preset)
+                            }
+
+                        case .surfaces:
+                            ForEach(BackgroundPreset.texturePresets) { preset in
+                                surfaceSwatch(preset)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 2)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+        .onAppear {
+            syncCategoryWithCurrentStyle()
         }
     }
 
-    private func sectionHeader(_ title: String) -> some View {
-        Text(title)
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(.white.opacity(0.65))
-            .textCase(.uppercase)
+    private func syncCategoryWithCurrentStyle() {
+        switch style {
+        case .solid, .transparent:
+            selectedCategory = .studio
+        case .gradient:
+            selectedCategory = .gradients
+        case .texture:
+            selectedCategory = .surfaces
+        }
     }
 
-    private var transparentChip: some View {
+    private var transparentSwatch: some View {
         let isSelected = style.isTransparent
         return Button {
+            StudioHaptics.selection()
             style = .transparent
         } label: {
-            VStack(spacing: 4) {
+            VStack(spacing: 6) {
                 ZStack {
-                    CheckerboardPattern(squareSize: 7)
+                    CheckerboardPattern(squareSize: 8)
                         .clipShape(Circle())
-                    Image(systemName: "checkerboard.rectangle")
-                        .font(.caption)
-                        .foregroundStyle(.black.opacity(0.75))
+                    Image(systemName: "slash.circle")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(.black.opacity(0.65))
                 }
-                .frame(width: 44, height: 44)
+                .frame(width: 54, height: 54)
                 .overlay {
-                    Circle().stroke(isSelected ? Color.white : Color.white.opacity(0.25), lineWidth: isSelected ? 2.5 : 1)
+                    Circle()
+                        .stroke(
+                            isSelected ? Color.white : StudioTheme.border,
+                            lineWidth: isSelected ? 2.5 : 1
+                        )
                 }
 
                 Text("Sin fondo")
-                    .font(.caption2)
-                    .foregroundStyle(.white.opacity(isSelected ? 1.0 : 0.7))
+                    .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
+                    .foregroundStyle(isSelected ? StudioTheme.textPrimary : StudioTheme.textSecondary)
+                    .lineLimit(1)
             }
+            .frame(width: 60)
         }
         .buttonStyle(.plain)
     }
 
-    private func solidChip(_ preset: BackgroundPreset) -> some View {
+    private func solidSwatch(_ preset: BackgroundPreset) -> some View {
         let isSelected = (style == preset.style)
         let previewColor: Color = {
             if case .solid(let c) = preset.style { return c.swiftUIColor }
@@ -116,26 +155,78 @@ public struct BackgroundControlsView: View {
         }()
 
         return Button {
+            StudioHaptics.selection()
             style = preset.style
         } label: {
-            VStack(spacing: 4) {
+            VStack(spacing: 6) {
                 Circle()
                     .fill(previewColor)
-                    .frame(width: 44, height: 44)
+                    .frame(width: 54, height: 54)
                     .overlay {
-                        Circle().stroke(isSelected ? Color.accentColor : Color.white.opacity(0.25), lineWidth: isSelected ? 2.5 : 1)
+                        Circle()
+                            .stroke(
+                                isSelected ? Color.white : StudioTheme.border,
+                                lineWidth: isSelected ? 2.5 : 1
+                            )
                     }
+                    .overlay {
+                        if isSelected {
+                            Circle()
+                                .stroke(StudioTheme.background, lineWidth: 2)
+                                .padding(2.5)
+                        }
+                    }
+
                 Text(preset.name)
-                    .font(.caption2)
-                    .foregroundStyle(.white.opacity(isSelected ? 1.0 : 0.7))
+                    .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
+                    .foregroundStyle(isSelected ? StudioTheme.textPrimary : StudioTheme.textSecondary)
                     .lineLimit(1)
             }
-            .frame(width: 62)
+            .frame(width: 64)
         }
         .buttonStyle(.plain)
     }
 
-    private func gradientChip(_ preset: BackgroundPreset) -> some View {
+    private var customColorSwatch: some View {
+        VStack(spacing: 6) {
+            ZStack {
+                Circle()
+                    .fill(
+                        AngularGradient(
+                            colors: [.red, .orange, .yellow, .green, .blue, .purple, .red],
+                            center: .center
+                        )
+                    )
+                    .frame(width: 54, height: 54)
+                    .overlay {
+                        Circle().stroke(StudioTheme.border, lineWidth: 1)
+                    }
+
+                ColorPicker("", selection: $customColor, supportsOpacity: false)
+                    .labelsHidden()
+                    .scaleEffect(1.5)
+                    .opacity(0.02)
+                    .frame(width: 54, height: 54)
+                    .onChange(of: customColor) { _, newColor in
+                        style = .solid(StudioColor(swiftUIColor: newColor))
+                    }
+
+                Image(systemName: "eyedropper")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.5), radius: 3)
+                    .allowsHitTesting(false)
+            }
+
+            Text("Otro color")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(StudioTheme.textSecondary)
+                .lineLimit(1)
+        }
+        .frame(width: 64)
+    }
+
+    private func gradientSwatch(_ preset: BackgroundPreset) -> some View {
         let isSelected = (style == preset.style)
         let colors: [Color] = {
             if case .gradient(let top, let bottom) = preset.style {
@@ -145,55 +236,89 @@ public struct BackgroundControlsView: View {
         }()
 
         return Button {
+            StudioHaptics.selection()
             style = preset.style
         } label: {
-            VStack(spacing: 4) {
-                RoundedRectangle(cornerRadius: 12)
+            VStack(spacing: 6) {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .fill(LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom))
-                    .frame(width: 66, height: 44)
+                    .frame(width: 68, height: 54)
                     .overlay {
-                        RoundedRectangle(cornerRadius: 12)
-                            .stroke(isSelected ? Color.accentColor : Color.white.opacity(0.22), lineWidth: isSelected ? 2.5 : 1)
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .stroke(
+                                isSelected ? Color.white : StudioTheme.border,
+                                lineWidth: isSelected ? 2.5 : 1
+                            )
                     }
+
                 Text(preset.name)
-                    .font(.caption2)
-                    .foregroundStyle(.white.opacity(isSelected ? 1.0 : 0.7))
+                    .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
+                    .foregroundStyle(isSelected ? StudioTheme.textPrimary : StudioTheme.textSecondary)
+                    .lineLimit(1)
             }
+            .frame(width: 72)
         }
         .buttonStyle(.plain)
     }
 
-    private func textureChip(_ preset: BackgroundPreset) -> some View {
+    private func surfaceSwatch(_ preset: BackgroundPreset) -> some View {
         let isSelected = (style == preset.style)
-        let tint = preset.style.dominantColor.swiftUIColor
+        let kind: SurfaceTextureKind = {
+            if case .texture(let k) = preset.style { return k }
+            return .marble
+        }()
 
         return Button {
+            StudioHaptics.selection()
             style = preset.style
         } label: {
-            HStack(spacing: 8) {
-                Circle()
-                    .fill(tint)
-                    .frame(width: 24, height: 24)
+            VStack(spacing: 6) {
+                surfacePreviewTile(kind: kind)
+                    .frame(width: 78, height: 54)
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .overlay {
-                        Circle().stroke(Color.white.opacity(0.3), lineWidth: 1)
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .stroke(
+                                isSelected ? Color.white : StudioTheme.border,
+                                lineWidth: isSelected ? 2.5 : 1
+                            )
                     }
+
                 Text(preset.name)
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.white)
+                    .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
+                    .foregroundStyle(isSelected ? StudioTheme.textPrimary : StudioTheme.textSecondary)
+                    .lineLimit(1)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 10)
-            .padding(.horizontal, 10)
-            .background(
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(isSelected ? Color.white.opacity(0.20) : Color.white.opacity(0.08))
-            )
-            .overlay {
-                RoundedRectangle(cornerRadius: 12)
-                    .stroke(isSelected ? Color.accentColor : Color.clear, lineWidth: 1.5)
-            }
+            .frame(width: 82)
         }
         .buttonStyle(.plain)
+    }
+
+    private func surfacePreviewTile(kind: SurfaceTextureKind) -> some View {
+        let base = kind.dominantColor.swiftUIColor
+        return ZStack {
+            base
+            switch kind {
+            case .marble:
+                LinearGradient(
+                    colors: [.white.opacity(0.45), .gray.opacity(0.22), .white.opacity(0.3)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            case .wood:
+                LinearGradient(
+                    colors: [Color(red: 0.72, green: 0.56, blue: 0.39), Color(red: 0.85, green: 0.72, blue: 0.55)],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+            case .concrete:
+                LinearGradient(
+                    colors: [Color(white: 0.78), Color(white: 0.64)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+        }
     }
 }
 

@@ -1,12 +1,27 @@
 import SwiftUI
 
-/// Pantalla principal del Estudio Interactivo en Tiempo Real (60 FPS, Zero-Copy en GPU).
+/// Pantalla principal del Estudio Interactivo (60 FPS, Zero-Copy en GPU).
+///
+/// Diseño Zero-Scroll Bottom Deck estilo Apple / Square Photo Studio:
+/// - Barra superior minimalista (`<`, Antes/Después, Deshacer, `Exportar`).
+/// - Lienzo central fijo con gestos directos (arrastrar con guías magnéticas,
+///   pellizcar para escalar y mantener presionado para comparar con la foto original).
+/// - Panel inferior de altura fija sin scroll vertical con 4 pestañas de una mano.
 public struct StudioEditorView: View {
     @Bindable public var viewModel: StudioViewModel
     public let onClose: () -> Void
 
     @State private var showExportSheet = false
-    @State private var lastDragTranslation: CGSize = .zero
+
+    // Estado gestual local del lienzo (no modifica el motor ni el ViewModel)
+    @State private var isDraggingProduct = false
+    @State private var dragStartOffset: CGPoint?
+    @State private var isSnappedCenterX = false
+    @State private var isSnappedCenterY = false
+    @State private var pinchStartScale: Double?
+    @State private var isHoldingCanvasCompare = false
+
+    private let magneticSnapThreshold: Double = 0.025
 
     public init(viewModel: StudioViewModel, onClose: @escaping () -> Void) {
         self.viewModel = viewModel
@@ -20,13 +35,22 @@ public struct StudioEditorView: View {
             canvasArea
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            inspectorTabs
-
-            activeControlPanel
-                .frame(height: 235)
-                .background(Color(white: 0.10))
+            bottomDeck
         }
-        .background(Color(white: 0.06).ignoresSafeArea())
+        .background(StudioTheme.background.ignoresSafeArea())
+        .onChange(of: viewModel.parameters.background) { _, newBackground in
+            // Adaptador silencioso: armoniza el Light Wrap al cambiar de fondo sin controles técnicos.
+            if newBackground.isTransparent {
+                viewModel.parameters.lighting.lightWrapIntensity = 0.0
+            } else {
+                let bgLuma = newBackground.dominantColor.perceivedLuminance
+                let exposureFactor = min(max((viewModel.parameters.lighting.exposure + 1.15) / 2.30, 0.0), 1.0)
+                viewModel.parameters.lighting.lightWrapIntensity = min(
+                    max(0.012 + bgLuma * 0.012 + exposureFactor * 0.004, 0.010),
+                    0.030
+                )
+            }
+        }
         .sheet(isPresented: $showExportSheet) {
             ExportSheetView(viewModel: viewModel)
                 .presentationDetents([.medium, .large])
@@ -50,29 +74,47 @@ public struct StudioEditorView: View {
         }
     }
 
+    // MARK: - Barra Superior Minimalista
+
     private var topBar: some View {
-        HStack(spacing: 12) {
-            Button(action: onClose) {
+        HStack(spacing: 10) {
+            Button {
+                StudioHaptics.selection()
+                onClose()
+            } label: {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 36, height: 36)
-                    .background(Color.white.opacity(0.10), in: Circle())
+                    .foregroundStyle(StudioTheme.textPrimary)
+                    .frame(width: 38, height: 38)
+                    .background(StudioTheme.surface, in: Circle())
+                    .overlay {
+                        Circle().stroke(StudioTheme.border, lineWidth: 1)
+                    }
             }
-            .accessibilityLabel("Volver a la cámara")
+            .buttonStyle(.plain)
+            .accessibilityLabel("Atrás")
 
             Spacer()
 
-            // Botón mantener presionado para comparar con la foto original
+            // Botón mantener presionado para comparar Antes / Después
             Image(systemName: "rectangle.on.rectangle")
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(viewModel.isComparingOriginal ? .yellow : .white)
-                .frame(width: 36, height: 36)
-                .background(Color.white.opacity(0.10), in: Circle())
+                .foregroundStyle(viewModel.isComparingOriginal ? StudioTheme.background : StudioTheme.textPrimary)
+                .frame(width: 38, height: 38)
+                .background(
+                    Circle().fill(viewModel.isComparingOriginal ? Color.white : StudioTheme.surface)
+                )
+                .overlay {
+                    Circle().stroke(
+                        viewModel.isComparingOriginal ? Color.clear : StudioTheme.border,
+                        lineWidth: 1
+                    )
+                }
                 .gesture(
                     DragGesture(minimumDistance: 0)
                         .onChanged { _ in
                             if !viewModel.isComparingOriginal {
+                                StudioHaptics.lightImpact()
                                 viewModel.isComparingOriginal = true
                             }
                         }
@@ -80,34 +122,45 @@ public struct StudioEditorView: View {
                             viewModel.isComparingOriginal = false
                         }
                 )
-                .accessibilityLabel("Mantener para comparar original")
+                .accessibilityLabel("Comparar antes y después")
 
             Button {
+                StudioHaptics.mediumImpact()
                 viewModel.resetAllParameters()
             } label: {
                 Image(systemName: "arrow.counterclockwise")
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 36, height: 36)
-                    .background(Color.white.opacity(0.10), in: Circle())
+                    .foregroundStyle(StudioTheme.textPrimary)
+                    .frame(width: 38, height: 38)
+                    .background(StudioTheme.surface, in: Circle())
+                    .overlay {
+                        Circle().stroke(StudioTheme.border, lineWidth: 1)
+                    }
             }
-            .accessibilityLabel("Restablecer ajustes")
+            .buttonStyle(.plain)
+            .accessibilityLabel("Deshacer cambios")
 
             Button {
+                StudioHaptics.selection()
                 showExportSheet = true
             } label: {
                 Text("Exportar")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.black)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(StudioTheme.background)
+                    .padding(.horizontal, 18)
+                    .frame(height: 38)
                     .background(Color.white, in: Capsule())
             }
+            .buttonStyle(.plain)
             .disabled(viewModel.isSegmenting || viewModel.sessionInfo == nil)
+            .opacity((viewModel.isSegmenting || viewModel.sessionInfo == nil) ? 0.45 : 1.0)
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.top, 8)
+        .padding(.bottom, 10)
     }
+
+    // MARK: - Lienzo Central Fijo (Drag Magnético + Pinch + Long-Press Comparar)
 
     private var canvasArea: some View {
         GeometryReader { geometry in
@@ -120,9 +173,9 @@ public struct StudioEditorView: View {
                         ProgressView()
                             .controlSize(.large)
                             .tint(.white)
-                        Text("Segmentando producto en Neural Engine...")
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(.white.opacity(0.85))
+                        Text("Preparando tu producto...")
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundStyle(StudioTheme.textSecondary)
                     }
                 } else {
                     ZStack {
@@ -134,55 +187,183 @@ public struct StudioEditorView: View {
                             ciImage: viewModel.previewCIImage,
                             metalProvider: viewModel.metalProvider
                         )
+
+                        // Guías magnéticas sutiles al centrar el producto
+                        if isDraggingProduct {
+                            magneticCenterGuides
+                        }
+
+                        // Etiqueta discreta al comparar con la foto original
+                        if viewModel.isComparingOriginal {
+                            VStack {
+                                Text("Original")
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 5)
+                                    .background(.black.opacity(0.68), in: Capsule())
+                                    .overlay {
+                                        Capsule().stroke(StudioTheme.border, lineWidth: 1)
+                                    }
+                                    .padding(.top, 12)
+                                Spacer()
+                            }
+                            .transition(.opacity)
+                        }
                     }
                     .frame(width: fittedSize.width, height: fittedSize.height)
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .overlay {
-                        RoundedRectangle(cornerRadius: 10)
-                            .stroke(Color.white.opacity(0.14), lineWidth: 1)
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .stroke(StudioTheme.border, lineWidth: 1)
                     }
-                    .shadow(color: .black.opacity(0.45), radius: 18, y: 8)
-                    .gesture(
-                        DragGesture()
-                            .onChanged { value in
-                                let dx = (value.translation.width - lastDragTranslation.width) / max(fittedSize.width, 1)
-                                let dy = (value.translation.height - lastDragTranslation.height) / max(fittedSize.height, 1)
-                                lastDragTranslation = value.translation
-                                viewModel.applyNormalizedDrag(deltaX: Double(dx), deltaY: Double(dy))
-                            }
-                            .onEnded { _ in
-                                lastDragTranslation = .zero
-                            }
-                    )
+                    .shadow(color: .black.opacity(0.55), radius: 22, y: 10)
+                    .contentShape(Rectangle())
+                    .gesture(productDragGesture(canvasSize: fittedSize))
+                    .simultaneousGesture(productPinchGesture)
+                    .simultaneousGesture(canvasCompareGesture)
+                    .animation(.easeInOut(duration: 0.16), value: viewModel.isComparingOriginal)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .padding(16)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
     }
 
-    private var inspectorTabs: some View {
-        HStack(spacing: 0) {
-            ForEach(StudioToolTab.allCases) { tab in
-                let isSelected = (viewModel.selectedTab == tab)
-                Button {
-                    viewModel.selectedTab = tab
-                } label: {
-                    VStack(spacing: 4) {
-                        Image(systemName: tab.iconName)
-                            .font(.system(size: 16, weight: .semibold))
-                        Text(tab.title)
-                            .font(.caption2.weight(.semibold))
-                    }
-                    .foregroundStyle(isSelected ? .white : .white.opacity(0.5))
+    private var magneticCenterGuides: some View {
+        ZStack {
+            if isSnappedCenterX {
+                Rectangle()
+                    .fill(Color.white.opacity(0.55))
+                    .frame(width: 1)
+                    .frame(maxHeight: .infinity)
+            }
+            if isSnappedCenterY {
+                Rectangle()
+                    .fill(Color.white.opacity(0.55))
+                    .frame(height: 1)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10)
-                    .background(isSelected ? Color.white.opacity(0.10) : Color.clear)
-                }
-                .buttonStyle(.plain)
             }
         }
-        .background(Color(white: 0.12))
+        .allowsHitTesting(false)
+    }
+
+    private func productDragGesture(canvasSize: CGSize) -> some Gesture {
+        DragGesture(minimumDistance: 6)
+            .onChanged { value in
+                guard !isHoldingCanvasCompare else { return }
+
+                if dragStartOffset == nil {
+                    dragStartOffset = CGPoint(
+                        x: viewModel.parameters.framing.normalizedOffsetX,
+                        y: viewModel.parameters.framing.normalizedOffsetY
+                    )
+                    isDraggingProduct = true
+                }
+
+                guard let start = dragStartOffset else { return }
+
+                let rawX = min(max(Double(start.x) + Double(value.translation.width / max(canvasSize.width, 1)), -0.5), 0.5)
+                let rawY = min(max(Double(start.y) + Double(value.translation.height / max(canvasSize.height, 1)), -0.5), 0.5)
+
+                let snappedX: Double
+                if abs(rawX) <= magneticSnapThreshold {
+                    snappedX = 0.0
+                    if !isSnappedCenterX {
+                        isSnappedCenterX = true
+                        StudioHaptics.lightImpact()
+                    }
+                } else {
+                    snappedX = rawX
+                    isSnappedCenterX = false
+                }
+
+                let snappedY: Double
+                if abs(rawY) <= magneticSnapThreshold {
+                    snappedY = 0.0
+                    if !isSnappedCenterY {
+                        isSnappedCenterY = true
+                        StudioHaptics.lightImpact()
+                    }
+                } else {
+                    snappedY = rawY
+                    isSnappedCenterY = false
+                }
+
+                viewModel.parameters.framing.normalizedOffsetX = snappedX
+                viewModel.parameters.framing.normalizedOffsetY = snappedY
+            }
+            .onEnded { _ in
+                dragStartOffset = nil
+                isDraggingProduct = false
+                isSnappedCenterX = false
+                isSnappedCenterY = false
+            }
+    }
+
+    private var productPinchGesture: some Gesture {
+        MagnifyGesture()
+            .onChanged { value in
+                guard !isHoldingCanvasCompare else { return }
+                if pinchStartScale == nil {
+                    pinchStartScale = viewModel.parameters.framing.scale
+                }
+                guard let baseScale = pinchStartScale else { return }
+                let nextScale = min(max(baseScale * Double(value.magnification), 0.35), 1.35)
+                viewModel.parameters.framing.scale = nextScale
+            }
+            .onEnded { _ in
+                pinchStartScale = nil
+            }
+    }
+
+    /// Mantener presionado sobre el lienzo sin arrastrar muestra la imagen original;
+    /// al soltar vuelve al estudio editado.
+    private var canvasCompareGesture: some Gesture {
+        LongPressGesture(minimumDuration: 0.32, maximumDistance: 8)
+            .sequenced(before: DragGesture(minimumDistance: 0))
+            .onChanged { phase in
+                switch phase {
+                case .second(true, _):
+                    if !isHoldingCanvasCompare && !isDraggingProduct && pinchStartScale == nil {
+                        isHoldingCanvasCompare = true
+                        StudioHaptics.lightImpact()
+                        viewModel.isComparingOriginal = true
+                    }
+                default:
+                    break
+                }
+            }
+            .onEnded { _ in
+                if isHoldingCanvasCompare {
+                    isHoldingCanvasCompare = false
+                    viewModel.isComparingOriginal = false
+                }
+            }
+    }
+
+    // MARK: - Panel Inferior de Altura Fija (Zero-Scroll Bottom Deck)
+
+    private var bottomDeck: some View {
+        VStack(spacing: 0) {
+            Rectangle()
+                .fill(StudioTheme.border)
+                .frame(height: 1)
+
+            // Contenedor de herramientas compacto y de altura fija (sin ScrollView vertical)
+            activeControlPanel
+                .frame(height: 184)
+                .frame(maxWidth: .infinity)
+
+            Rectangle()
+                .fill(StudioTheme.border)
+                .frame(height: 1)
+
+            // Barra de 4 pestañas principales al alcance del pulgar
+            bottomTabBar
+        }
+        .background(StudioTheme.background)
     }
 
     @ViewBuilder
@@ -198,7 +379,8 @@ public struct StudioEditorView: View {
         case .lighting:
             LightingControlsView(
                 lighting: $viewModel.parameters.lighting,
-                maskErosionRadius: $viewModel.parameters.maskErosionRadius
+                maskErosionRadius: $viewModel.parameters.maskErosionRadius,
+                backgroundStyle: viewModel.parameters.background
             )
         case .framing:
             FramingControlsView(
@@ -206,6 +388,42 @@ public struct StudioEditorView: View {
                 onResetFraming: { viewModel.resetFraming() }
             )
         }
+    }
+
+    private var bottomTabBar: some View {
+        HStack(spacing: 4) {
+            ForEach(StudioToolTab.allCases) { tab in
+                let isSelected = (viewModel.selectedTab == tab)
+                Button {
+                    StudioHaptics.selection()
+                    viewModel.selectedTab = tab
+                } label: {
+                    VStack(spacing: 4) {
+                        Image(systemName: tab.iconName)
+                            .font(.system(size: 17, weight: isSelected ? .semibold : .regular))
+                        Text(tab.title)
+                            .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
+                    }
+                    .foregroundStyle(isSelected ? StudioTheme.textPrimary : StudioTheme.textMuted)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 52)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(isSelected ? StudioTheme.surface : Color.clear)
+                    )
+                    .overlay {
+                        if isSelected {
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .stroke(StudioTheme.border, lineWidth: 1)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, 8)
+        .padding(.bottom, 6)
     }
 
     private func aspectFittedSize(in container: CGSize, ratio: CGFloat) -> CGSize {

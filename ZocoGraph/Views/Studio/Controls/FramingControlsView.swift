@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Controles de encuadre: relación de aspecto (`1:1`, `4:5`, `9:16`, `16:9`), escala y márgenes.
+/// Pestaña `Encuadre` simplificada (sin scroll vertical ni sliders):
+/// píldoras de relación de aspecto listas para vender + acción rápida `Centrar`.
 public struct FramingControlsView: View {
     @Binding public var framing: FramingParameters
     public let onResetFraming: () -> Void
@@ -14,76 +15,93 @@ public struct FramingControlsView: View {
     }
 
     public var body: some View {
-        ScrollView(.vertical, showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack {
-                    Text("Formato de Salida")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.white.opacity(0.65))
-                        .textCase(.uppercase)
-                    Spacer()
-                    Button("Centrar", action: onResetFraming)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.white.opacity(0.85))
-                }
-
+        VStack(spacing: 14) {
+            // Píldoras de relación de aspecto listas para e-commerce y redes
+            ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
                     ForEach(AspectRatioPreset.allCases) { preset in
-                        aspectCard(preset)
+                        aspectPillCard(preset)
                     }
                 }
-
-                VStack(spacing: 10) {
-                    StudioSliderRow(
-                        title: "Escala del Producto",
-                        value: $framing.scale,
-                        range: 0.35...1.35,
-                        formattedValue: "\(Int(framing.scale * 100))%"
-                    )
-
-                    StudioSliderRow(
-                        title: "Margen de Estudio",
-                        value: $framing.margin,
-                        range: 0.0...0.35,
-                        formattedValue: "\(Int(framing.margin * 100))%"
-                    )
-                }
-                .padding(12)
-                .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14))
-
-                Text("Arrastra directamente sobre el lienzo para ajustar la posición del producto.")
-                    .font(.caption2)
-                    .foregroundStyle(.white.opacity(0.55))
+                .padding(.horizontal, 16)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
+
+            // Acción rápida de reencuadre automático + guía gestual
+            VStack(spacing: 8) {
+                Button {
+                    StudioHaptics.mediumImpact()
+                    onResetFraming()
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "viewfinder")
+                            .font(.system(size: 15, weight: .semibold))
+                        Text("Centrar")
+                            .font(.system(size: 14, weight: .semibold))
+                    }
+                    .foregroundStyle(StudioTheme.textPrimary)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 44)
+                    .background(StudioTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .stroke(StudioTheme.border, lineWidth: 1)
+                    }
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 16)
+
+                Text("Pellizca o arrastra el producto directamente en el lienzo")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(StudioTheme.textMuted)
+            }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
     }
 
-    private func aspectCard(_ preset: AspectRatioPreset) -> some View {
+    private func aspectPillCard(_ preset: AspectRatioPreset) -> some View {
         let isSelected = (framing.aspectRatio == preset)
         return Button {
+            StudioHaptics.selection()
             framing.aspectRatio = preset
         } label: {
-            VStack(spacing: 4) {
-                Text(preset.displayName)
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(.white)
-                Text(preset.subtitle)
-                    .font(.caption2)
-                    .foregroundStyle(.white.opacity(0.65))
+            VStack(spacing: 6) {
+                aspectMiniature(ratio: preset.ratio, isSelected: isSelected)
+                    .frame(height: 24)
+
+                VStack(spacing: 1) {
+                    Text(preset.displayName)
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(isSelected ? StudioTheme.background : StudioTheme.textPrimary)
+                    Text(preset.subtitle)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(
+                            isSelected ? StudioTheme.background.opacity(0.75) : StudioTheme.textSecondary
+                        )
+                }
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 10)
+            .frame(width: 78, height: 74)
             .background(
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(isSelected ? Color.white.opacity(0.22) : Color.white.opacity(0.07))
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(isSelected ? Color.white : StudioTheme.surface)
             )
             .overlay {
-                RoundedRectangle(cornerRadius: 12)
-                    .stroke(isSelected ? Color.white : Color.clear, lineWidth: 1.5)
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .stroke(isSelected ? Color.clear : StudioTheme.border, lineWidth: 1)
             }
         }
         .buttonStyle(.plain)
+    }
+
+    private func aspectMiniature(ratio: CGFloat, isSelected: Bool) -> some View {
+        let maxSide: CGFloat = 20
+        let width: CGFloat = ratio >= 1 ? maxSide : maxSide * ratio
+        let height: CGFloat = ratio >= 1 ? maxSide / ratio : maxSide
+
+        return RoundedRectangle(cornerRadius: 3, style: .continuous)
+            .stroke(
+                isSelected ? StudioTheme.background : StudioTheme.textPrimary.opacity(0.75),
+                lineWidth: 1.5
+            )
+            .frame(width: max(width, 9), height: max(height, 9))
     }
 }

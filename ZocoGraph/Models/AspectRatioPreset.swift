@@ -5,6 +5,7 @@ public enum AspectRatioPreset: String, CaseIterable, Identifiable, Sendable, Equ
     case square = "1:1"
     case portrait = "4:5"
     case story = "9:16"
+    case catalog = "3:4"
     case landscape = "16:9"
 
     public var id: String { rawValue }
@@ -14,15 +15,17 @@ public enum AspectRatioPreset: String, CaseIterable, Identifiable, Sendable, Equ
         case .square: return "1:1"
         case .portrait: return "4:5"
         case .story: return "9:16"
+        case .catalog: return "3:4"
         case .landscape: return "16:9"
         }
     }
 
     public var subtitle: String {
         switch self {
-        case .square: return "Catálogo"
-        case .portrait: return "Feed"
+        case .square: return "Cuadrado"
+        case .portrait: return "Post"
         case .story: return "Historia"
+        case .catalog: return "Catálogo"
         case .landscape: return "Banner"
         }
     }
@@ -33,6 +36,7 @@ public enum AspectRatioPreset: String, CaseIterable, Identifiable, Sendable, Equ
         case .square: return 1.0
         case .portrait: return 4.0 / 5.0
         case .story: return 9.0 / 16.0
+        case .catalog: return 3.0 / 4.0
         case .landscape: return 16.0 / 9.0
         }
     }
