@@ -1,179 +1,140 @@
 import SwiftUI
 
-/// Pantalla de inicio de ZocoGraph alineada a la identidad visual de Zoco Pagos / Zoco Tickets.
-/// Presenta el logo oficial de la app e informa claramente que se encuentra en fase de demo.
+/// Pantalla de inicio sobria de ZocoGraph:
+/// presenta el logo oficial y comunica claramente que la app está en fase de demo,
+/// sin efectos decorativos artificiales (sin glows, sin sparkles, tipografía Dynamic Type).
 public struct WelcomeDemoView: View {
     public let onStart: () -> Void
 
-    @State private var appearAnimated = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hasAppeared = false
 
     public init(onStart: @escaping () -> Void) {
         self.onStart = onStart
     }
 
     public var body: some View {
-        ZStack {
-            // Fondo oscuro Zoco con sutil resplandor cenital lima (#B1C20E)
-            StudioTheme.background
-                .ignoresSafeArea()
+        VStack(alignment: .leading, spacing: 0) {
+            Spacer(minLength: 28)
 
-            RadialGradient(
-                colors: [
-                    StudioTheme.accent.opacity(0.16),
-                    StudioTheme.background.opacity(0.0)
-                ],
-                center: .top,
-                startRadius: 20,
-                endRadius: 360
-            )
-            .ignoresSafeArea()
+            // Identidad de marca: logo real + nombre + estado demo honesto
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(alignment: .center, spacing: 14) {
+                    Image("ZocoLogo")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 68, height: 68)
+                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .stroke(StudioTheme.border, lineWidth: 1)
+                        }
 
-            VStack(spacing: 0) {
-                Spacer(minLength: 24)
-
-                // Logo oficial + insignia de fase demo
-                VStack(spacing: 16) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 28, style: .continuous)
-                            .fill(StudioTheme.accentGlow)
-                            .frame(width: 120, height: 120)
-                            .blur(radius: 18)
-
-                        Image("ZocoLogo")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 104, height: 104)
-                            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                                    .stroke(StudioTheme.accentBorder, lineWidth: 1.25)
-                            }
-                            .shadow(color: .black.opacity(0.45), radius: 18, y: 8)
-                    }
-                    .scaleEffect(appearAnimated ? 1.0 : 0.92)
-                    .opacity(appearAnimated ? 1.0 : 0.0)
-
-                    ZocoDemoBadge()
-
-                    VStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 4) {
                         Text("ZocoGraph")
-                            .font(.system(size: 32, weight: .bold))
-                            .tracking(-0.4)
+                            .font(.largeTitle.weight(.bold))
                             .foregroundStyle(StudioTheme.textPrimary)
 
-                        Text("Fotos de producto con calidad de estudio, listas para vender en segundos.")
-                            .font(.system(size: 15, weight: .regular))
-                            .foregroundStyle(StudioTheme.textSecondary)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, 12)
+                        ZocoDemoBadge()
                     }
                 }
 
-                Spacer(minLength: 24)
-
-                // Tarjeta glass informativa de fase demo (estilo tarjetas Zoco Pagos / Zoco Tickets)
-                demoNoticeCard
-                    .opacity(appearAnimated ? 1.0 : 0.0)
-                    .offset(y: appearAnimated ? 0 : 12)
-
-                Spacer(minLength: 24)
-
-                // CTA principal verde lima Zoco (#B1C20E)
-                VStack(spacing: 12) {
-                    Button {
-                        StudioHaptics.mediumImpact()
-                        onStart()
-                    } label: {
-                        HStack(spacing: 8) {
-                            Text("Comenzar Demo")
-                                .font(.system(size: 16, weight: .bold))
-                            Image(systemName: "arrow.right")
-                                .font(.system(size: 15, weight: .bold))
-                        }
-                        .foregroundStyle(StudioTheme.onAccent)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 54)
-                        .background(StudioTheme.accent, in: Capsule())
-                        .shadow(color: StudioTheme.accent.opacity(0.28), radius: 14, y: 6)
-                    }
-                    .buttonStyle(.plain)
-
-                    Text("Ecosistema ZOCO · Procesamiento 100% en tu dispositivo")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(StudioTheme.textMuted)
-                }
-                .padding(.bottom, 12)
+                Text("Fotografía de producto lista para publicar, procesada íntegramente en tu iPhone.")
+                    .font(.body)
+                    .foregroundStyle(StudioTheme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.horizontal, 22)
+
+            Spacer(minLength: 24)
+
+            // Bloque informativo sobrio y directo sobre la fase demo
+            demoNoticeSection
+
+            Spacer(minLength: 28)
+
+            // Acción principal con paleta oficial Zoco (#B1C20E)
+            VStack(spacing: 12) {
+                Button {
+                    StudioHaptics.mediumImpact()
+                    onStart()
+                } label: {
+                    HStack(spacing: 8) {
+                        Text("Comenzar")
+                            .font(.headline)
+                        Image(systemName: "arrow.right")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .foregroundStyle(StudioTheme.onAccent)
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: 52)
+                    .background(StudioTheme.accent, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .buttonStyle(.plain)
+
+                Text("Zoco · Funciona sin conexión a internet")
+                    .font(.footnote)
+                    .foregroundStyle(StudioTheme.textMuted)
+                    .frame(maxWidth: .infinity, alignment: .center)
+            }
+            .padding(.bottom, 16)
         }
+        .padding(.horizontal, 24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(StudioTheme.background.ignoresSafeArea())
+        .opacity(hasAppeared || reduceMotion ? 1.0 : 0.0)
         .onAppear {
-            withAnimation(.easeOut(duration: 0.45)) {
-                appearAnimated = true
+            if reduceMotion {
+                hasAppeared = true
+            } else {
+                withAnimation(.easeOut(duration: 0.28)) {
+                    hasAppeared = true
+                }
             }
         }
     }
 
-    private var demoNoticeCard: some View {
+    private var demoNoticeSection: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 8) {
-                Image(systemName: "sparkles")
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(StudioTheme.accent)
-                Text("Aplicación en fase de demo")
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(StudioTheme.textPrimary)
-            }
+            Text("Aplicación en fase de demo")
+                .font(.headline)
+                .foregroundStyle(StudioTheme.textPrimary)
 
-            Text("Esta versión se encuentra actualmente en fase de demo para pruebas y validación visual. Algunas funciones pueden evolucionar antes del lanzamiento final.")
-                .font(.system(size: 13, weight: .regular))
+            Text("Esta versión es una demostración en desarrollo para probar el flujo de captura, recorte y edición de productos. Las herramientas y resultados pueden cambiar antes del lanzamiento.")
+                .font(.subheadline)
                 .foregroundStyle(StudioTheme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            Rectangle()
-                .fill(StudioTheme.border)
-                .frame(height: 1)
+            Divider()
+                .overlay(StudioTheme.border)
 
             VStack(alignment: .leading, spacing: 10) {
-                featureRow(
-                    icon: "wand.and.stars",
-                    text: "Recorte automático del fondo en un toque"
-                )
-                featureRow(
-                    icon: "sun.max.fill",
-                    text: "Fondos, sombras y luz de estudio en tiempo real"
-                )
-                featureRow(
-                    icon: "lock.shield.fill",
-                    text: "100% offline: tus fotos no salen de tu teléfono"
-                )
+                capabilityRow(icon: "camera", text: "Captura con retícula y nivelador o importa desde tu galería")
+                capabilityRow(icon: "rectangle.stack", text: "Fondos, sombras y luz editables en tiempo real")
+                capabilityRow(icon: "lock", text: "Todo ocurre en tu dispositivo, sin subir imágenes")
             }
         }
         .padding(18)
         .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .fill(StudioTheme.surface)
-                .overlay {
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .fill(StudioTheme.glassHighlight)
-                }
         )
         .overlay {
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .stroke(StudioTheme.border, lineWidth: 1)
         }
     }
 
-    private func featureRow(icon: String, text: String) -> some View {
-        HStack(spacing: 10) {
+    private func capabilityRow(icon: String, text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
             Image(systemName: icon)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(StudioTheme.accent)
-                .frame(width: 24, height: 24)
-                .background(StudioTheme.accent.opacity(0.14), in: Circle())
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(StudioTheme.textSecondary)
+                .frame(width: 18, alignment: .center)
 
             Text(text)
-                .font(.system(size: 13, weight: .medium))
+                .font(.footnote)
                 .foregroundStyle(StudioTheme.textPrimary.opacity(0.90))
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }

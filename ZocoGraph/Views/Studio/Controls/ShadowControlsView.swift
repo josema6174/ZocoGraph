@@ -43,8 +43,8 @@ public struct ShadowControlsView: View {
             }
 
             // Matriz Touch Cartesiana 2D:
-            // - Eje X (Izquierda ↔ Derecha): dirección lateral de la sombra (centro = cenital)
-            // - Eje Y (Sutil ↔ Marcada): presencia, suavidad y compresión base proporcionales
+            // - Eje X (Izquierda ↔ Derecha): dirección lateral y proyección de la sombra (centro = cenital)
+            // - Eje Y (Sutil ↔ Marcada): de luz difusa/suave (abajo) a sombra intensa y definida (arriba)
             CartesianTouchPad(
                 x: shadowDirectionXBinding,
                 y: shadowPresenceYBinding,
@@ -61,7 +61,7 @@ public struct ShadowControlsView: View {
                 onReset: {
                     applyPreset(.studio)
                     castShadow.lightAngleDegrees = 90.0
-                    castShadow.distance = 0.34
+                    castShadow.distance = 0.48
                 }
             )
             .padding(.horizontal, 16)
@@ -78,7 +78,9 @@ public struct ShadowControlsView: View {
         if contactShadow.isEnabled && !castShadow.isEnabled {
             return .grounded
         }
-        if castShadow.isEnabled && castShadow.blurRadius >= 54.0 && contactShadow.opacity <= 0.50 {
+        if castShadow.isEnabled
+            && castShadow.distance >= 0.72
+            && abs(castShadow.lightAngleDegrees - 90.0) <= 18.0 {
             return .floating
         }
         return .studio
@@ -93,93 +95,104 @@ public struct ShadowControlsView: View {
         case .grounded:
             contactShadow = ContactShadowParameters(
                 isEnabled: true,
-                opacity: 0.64,
-                verticalCompression: 0.18,
-                blurRadius: 12.0
+                opacity: 0.78,
+                verticalCompression: 0.20,
+                blurRadius: 9.0
             )
             castShadow.isEnabled = false
 
         case .studio:
             contactShadow = ContactShadowParameters(
                 isEnabled: true,
-                opacity: 0.72,
-                verticalCompression: 0.20,
-                blurRadius: 14.0
+                opacity: 0.82,
+                verticalCompression: 0.21,
+                blurRadius: 11.0
             )
             castShadow = CastShadowParameters(
                 isEnabled: true,
-                lightAngleDegrees: 42.0,
-                distance: 0.38,
-                blurRadius: 36.0,
-                opacity: 0.22
+                lightAngleDegrees: 32.0,
+                distance: 0.58,
+                blurRadius: 24.0,
+                opacity: 0.30
             )
 
         case .floating:
             contactShadow = ContactShadowParameters(
                 isEnabled: true,
-                opacity: 0.42,
+                opacity: 0.68,
                 verticalCompression: 0.25,
-                blurRadius: 28.0
+                blurRadius: 18.0
             )
             castShadow = CastShadowParameters(
                 isEnabled: true,
-                lightAngleDegrees: 90.0,
-                distance: 0.62,
-                blurRadius: 62.0,
-                opacity: 0.25
+                lightAngleDegrees: 78.0,
+                distance: 0.78,
+                blurRadius: 34.0,
+                opacity: 0.32
             )
         }
     }
 
     // MARK: - Adaptadores Bidireccionales hacia el Motor Existente
 
-    /// Eje X `[-1, +1]` ↔ ángulo lateral de luz `165° (izq) ... 90° (cenital) ... 15° (der)`.
+    /// Eje X `[-1, +1]` ↔ ángulo lateral de luz `172° (izq) ... 90° (cenital) ... 8° (der)`.
     private var shadowDirectionXBinding: Binding<Double> {
         Binding(
             get: {
                 guard castShadow.isEnabled else { return 0.0 }
-                let normalized = (90.0 - castShadow.lightAngleDegrees) / 75.0
+                let normalized = (90.0 - castShadow.lightAngleDegrees) / 82.0
                 return min(max(normalized, -1.0), 1.0)
             },
             set: { newX in
                 let clampedX = min(max(newX, -1.0), 1.0)
+                let currentY = shadowPresenceYBinding.wrappedValue
+                let presenceT = (currentY + 1.0) * 0.5
+
                 if !contactShadow.isEnabled {
                     contactShadow.isEnabled = true
                 }
                 if abs(clampedX) > 0.04 && !castShadow.isEnabled {
                     castShadow.isEnabled = true
                 }
-                castShadow.lightAngleDegrees = 90.0 - clampedX * 75.0
-                let presenceT = (shadowPresenceYBinding.wrappedValue + 1.0) * 0.5
-                castShadow.distance = min(max(0.18 + presenceT * 0.42 + abs(clampedX) * 0.28, 0.0), 1.0)
+
+                castShadow.lightAngleDegrees = 90.0 - clampedX * 82.0
+                if castShadow.isEnabled {
+                    applyCastProfile(presenceT: presenceT, horizontalX: clampedX)
+                }
             }
         )
     }
 
-    /// Eje Y `[-1, +1]` ↔ presencia y suavidad combinadas (sutil/pegada ↔ marcada/difusa).
+    /// Eje Y `[-1, +1]` ↔ presencia y nitidez físicas:
+    /// - Abajo (`Sutil`): menor opacidad y desenfoque más amplio/difuso.
+    /// - Arriba (`Marcada`): mayor opacidad y desenfoque más contenido para que la sombra destaque con claridad.
     private var shadowPresenceYBinding: Binding<Double> {
         Binding(
             get: {
                 guard contactShadow.isEnabled || castShadow.isEnabled else { return -0.3 }
-                let t = (contactShadow.opacity - 0.42) / 0.44
+                let t = (contactShadow.opacity - 0.45) / 0.51
                 return min(max(t * 2.0 - 1.0, -1.0), 1.0)
             },
             set: { newY in
                 let clampedY = min(max(newY, -1.0), 1.0)
-                let t = (clampedY + 1.0) * 0.5 // 0 = sutil y pegada, 1 = marcada y difusa
+                let t = (clampedY + 1.0) * 0.5 // 0 = sutil/difusa, 1 = marcada/definida
 
                 contactShadow.isEnabled = true
-                contactShadow.opacity = 0.42 + t * 0.44
-                contactShadow.blurRadius = 8.0 + t * 18.0
-                contactShadow.verticalCompression = 0.15 + t * 0.10
+                contactShadow.opacity = 0.45 + t * 0.51         // 0.45 ... 0.96
+                contactShadow.blurRadius = 18.0 - t * 11.0      // 18 px (difusa) ... 7 px (definida)
+                contactShadow.verticalCompression = 0.16 + t * 0.09 // 0.16 ... 0.25
 
                 if castShadow.isEnabled {
                     let currentX = shadowDirectionXBinding.wrappedValue
-                    castShadow.opacity = 0.11 + t * 0.21
-                    castShadow.blurRadius = 20.0 + t * 48.0
-                    castShadow.distance = min(max(0.18 + t * 0.42 + abs(currentX) * 0.28, 0.0), 1.0)
+                    applyCastProfile(presenceT: t, horizontalX: currentX)
                 }
             }
         )
+    }
+
+    private func applyCastProfile(presenceT t: Double, horizontalX x: Double) {
+        castShadow.opacity = 0.14 + t * 0.21                    // 0.14 ... 0.35 (rango completo del motor)
+        castShadow.blurRadius = 38.0 - t * 24.0                 // 38 px (suave) ... 14 px (nítida y visible)
+        castShadow.distance = min(max(0.32 + t * 0.36 + abs(x) * 0.34, 0.25), 1.0)
     }
 }

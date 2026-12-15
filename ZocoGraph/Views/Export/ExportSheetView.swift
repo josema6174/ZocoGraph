@@ -105,7 +105,7 @@ public struct ExportSheetView: View {
                                     .padding(.trailing, 6)
                             }
                             Label("Guardar en Fototeca", systemImage: "square.and.arrow.down")
-                                .font(.system(size: 15, weight: .bold))
+                                .font(.headline)
                             Spacer()
                         }
                         .foregroundStyle(StudioTheme.onAccent)
@@ -117,13 +117,13 @@ public struct ExportSheetView: View {
                     if let artifact = viewModel.exportedArtifact {
                         ShareLink(
                             item: artifact.fileURL,
-                            subject: Text("Foto de Producto — ZocoGraph"),
+                            subject: Text("Foto de producto de ZocoGraph"),
                             message: Text("Creada con ZocoGraph")
                         ) {
                             HStack {
                                 Spacer()
                                 Label("Compartir Imagen", systemImage: "square.and.arrow.up")
-                                    .font(.system(size: 15, weight: .semibold))
+                                    .font(.headline)
                                     .foregroundStyle(StudioTheme.textPrimary)
                                 Spacer()
                             }

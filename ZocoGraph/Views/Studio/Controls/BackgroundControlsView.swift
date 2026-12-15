@@ -125,7 +125,7 @@ public struct BackgroundControlsView: View {
                     CheckerboardPattern(squareSize: 8)
                         .clipShape(Circle())
                     Image(systemName: "slash.circle")
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.callout.weight(.semibold))
                         .foregroundStyle(.black.opacity(0.65))
                 }
                 .frame(width: 54, height: 54)
@@ -138,7 +138,7 @@ public struct BackgroundControlsView: View {
                 }
 
                 Text("Sin fondo")
-                    .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
+                    .font(.caption2.weight(isSelected ? .semibold : .medium))
                     .foregroundStyle(isSelected ? StudioTheme.textPrimary : StudioTheme.textSecondary)
                     .lineLimit(1)
             }
@@ -178,7 +178,7 @@ public struct BackgroundControlsView: View {
                     }
 
                 Text(preset.name)
-                    .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
+                    .font(.caption2.weight(isSelected ? .semibold : .medium))
                     .foregroundStyle(isSelected ? StudioTheme.textPrimary : StudioTheme.textSecondary)
                     .lineLimit(1)
             }
@@ -191,12 +191,7 @@ public struct BackgroundControlsView: View {
         VStack(spacing: 6) {
             ZStack {
                 Circle()
-                    .fill(
-                        AngularGradient(
-                            colors: [.red, .orange, .yellow, .green, .blue, .purple, .red],
-                            center: .center
-                        )
-                    )
+                    .fill(StudioTheme.elevatedSurface)
                     .frame(width: 54, height: 54)
                     .overlay {
                         Circle().stroke(StudioTheme.border, lineWidth: 1)
@@ -212,14 +207,13 @@ public struct BackgroundControlsView: View {
                     }
 
                 Image(systemName: "eyedropper")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.5), radius: 3)
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(StudioTheme.textPrimary)
                     .allowsHitTesting(false)
             }
 
             Text("Otro color")
-                .font(.system(size: 11, weight: .medium))
+                .font(.caption2.weight(.medium))
                 .foregroundStyle(StudioTheme.textSecondary)
                 .lineLimit(1)
         }
@@ -252,7 +246,7 @@ public struct BackgroundControlsView: View {
                     }
 
                 Text(preset.name)
-                    .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
+                    .font(.caption2.weight(isSelected ? .semibold : .medium))
                     .foregroundStyle(isSelected ? StudioTheme.textPrimary : StudioTheme.textSecondary)
                     .lineLimit(1)
             }
@@ -285,7 +279,7 @@ public struct BackgroundControlsView: View {
                     }
 
                 Text(preset.name)
-                    .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
+                    .font(.caption2.weight(isSelected ? .semibold : .medium))
                     .foregroundStyle(isSelected ? StudioTheme.textPrimary : StudioTheme.textSecondary)
                     .lineLimit(1)
             }

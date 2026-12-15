@@ -139,17 +139,16 @@ public struct CameraCaptureView: View {
     private var cameraStage: some View {
         switch viewModel.cameraState {
         case .ready:
-            ZStack {
+            GridLevelOverlay(
+                showGrid: viewModel.showGrid,
+                showLeveler: viewModel.showLeveler,
+                reading: viewModel.levelReading
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background {
                 CameraPreviewLayerView(session: viewModel.captureSession) { devicePoint in
                     viewModel.focus(at: devicePoint)
                 }
-                .ignoresSafeArea()
-
-                GridLevelOverlay(
-                    showGrid: viewModel.showGrid,
-                    showLeveler: viewModel.showLeveler,
-                    reading: viewModel.levelReading
-                )
                 .ignoresSafeArea()
             }
 
@@ -194,19 +193,17 @@ public struct CameraCaptureView: View {
         subtitle: String,
         showSettingsButton: Bool
     ) -> some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 14) {
             Image(systemName: icon)
-                .font(.system(size: 38, weight: .semibold))
-                .foregroundStyle(StudioTheme.accent)
-                .frame(width: 72, height: 72)
-                .background(StudioTheme.accent.opacity(0.14), in: Circle())
+                .font(.largeTitle)
+                .foregroundStyle(StudioTheme.textSecondary)
 
             Text(title)
-                .font(.system(size: 20, weight: .bold))
+                .font(.title3.weight(.bold))
                 .foregroundStyle(StudioTheme.textPrimary)
 
             Text(subtitle)
-                .font(.system(size: 14))
+                .font(.subheadline)
                 .foregroundStyle(StudioTheme.textSecondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 12)
@@ -215,9 +212,9 @@ public struct CameraCaptureView: View {
                 if showSettingsButton, let settingsURL = URL(string: UIApplication.openSettingsURLString) {
                     Link(destination: settingsURL) {
                         Label("Abrir Ajustes", systemImage: "gear")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.subheadline.weight(.semibold))
                             .padding(.horizontal, 16)
-                            .padding(.vertical, 11)
+                            .frame(minHeight: 44)
                             .background(StudioTheme.elevatedSurface, in: Capsule())
                             .overlay {
                                 Capsule().stroke(StudioTheme.border, lineWidth: 1)
@@ -228,9 +225,9 @@ public struct CameraCaptureView: View {
 
                 PhotosPicker(selection: $selectedPickerItem, matching: .images) {
                     Label("Importar Foto", systemImage: "photo.stack")
-                        .font(.system(size: 14, weight: .bold))
+                        .font(.subheadline.weight(.bold))
                         .padding(.horizontal, 20)
-                        .padding(.vertical, 11)
+                        .frame(minHeight: 44)
                         .background(StudioTheme.accent, in: Capsule())
                         .foregroundStyle(StudioTheme.onAccent)
                 }
@@ -239,15 +236,11 @@ public struct CameraCaptureView: View {
         }
         .padding(24)
         .background(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .fill(StudioTheme.surface)
-                .overlay {
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .fill(StudioTheme.glassHighlight)
-                }
         )
         .overlay {
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .stroke(StudioTheme.border, lineWidth: 1)
         }
         .padding(.horizontal, 24)
@@ -263,14 +256,14 @@ public struct CameraCaptureView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
 
                 Text("ZocoGraph")
-                    .font(.system(size: 15, weight: .bold))
+                    .font(.subheadline.weight(.bold))
                     .foregroundStyle(StudioTheme.textPrimary)
 
                 ZocoDemoBadge(compact: true)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
-            .background(StudioTheme.surface.opacity(0.88), in: Capsule())
+            .background(StudioTheme.surface.opacity(0.92), in: Capsule())
             .overlay {
                 Capsule().stroke(StudioTheme.border, lineWidth: 1)
             }
@@ -284,10 +277,10 @@ public struct CameraCaptureView: View {
                         viewModel.cycleFlashMode()
                     } label: {
                         Image(systemName: viewModel.flashMode.iconName)
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(viewModel.flashMode == .off ? StudioTheme.textPrimary : StudioTheme.accent)
-                            .frame(width: 38, height: 38)
-                            .background(StudioTheme.surface.opacity(0.88), in: Circle())
+                            .frame(width: 44, height: 44)
+                            .background(StudioTheme.surface.opacity(0.92), in: Circle())
                             .overlay {
                                 Circle().stroke(StudioTheme.border, lineWidth: 1)
                             }
@@ -299,10 +292,10 @@ public struct CameraCaptureView: View {
                         viewModel.showGrid.toggle()
                     } label: {
                         Image(systemName: "grid")
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(viewModel.showGrid ? StudioTheme.accent : StudioTheme.textPrimary)
-                            .frame(width: 38, height: 38)
-                            .background(StudioTheme.surface.opacity(0.88), in: Circle())
+                            .frame(width: 44, height: 44)
+                            .background(StudioTheme.surface.opacity(0.92), in: Circle())
                             .overlay {
                                 Circle().stroke(StudioTheme.border, lineWidth: 1)
                             }
@@ -314,10 +307,10 @@ public struct CameraCaptureView: View {
                         viewModel.showLeveler.toggle()
                     } label: {
                         Image(systemName: "level")
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(viewModel.showLeveler ? StudioTheme.accent : StudioTheme.textPrimary)
-                            .frame(width: 38, height: 38)
-                            .background(StudioTheme.surface.opacity(0.88), in: Circle())
+                            .frame(width: 44, height: 44)
+                            .background(StudioTheme.surface.opacity(0.92), in: Circle())
                             .overlay {
                                 Circle().stroke(StudioTheme.border, lineWidth: 1)
                             }
@@ -334,10 +327,10 @@ public struct CameraCaptureView: View {
             PhotosPicker(selection: $selectedPickerItem, matching: .images) {
                 VStack(spacing: 4) {
                     Image(systemName: "photo.on.rectangle")
-                        .font(.system(size: 20, weight: .medium))
+                        .font(.title3.weight(.medium))
                         .foregroundStyle(StudioTheme.accent)
                     Text("Galería")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.caption2.weight(.semibold))
                         .foregroundStyle(StudioTheme.textPrimary)
                 }
                 .frame(width: 68, height: 64)
@@ -379,14 +372,14 @@ public struct CameraCaptureView: View {
             // Indicador 100% Local
             VStack(spacing: 4) {
                 Image(systemName: "lock.shield")
-                    .font(.system(size: 18, weight: .medium))
+                    .font(.body.weight(.medium))
                     .foregroundStyle(StudioTheme.textSecondary)
                 Text("Offline")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.caption2.weight(.semibold))
                     .foregroundStyle(StudioTheme.textSecondary)
             }
             .frame(width: 68, height: 64)
-            .background(StudioTheme.surface.opacity(0.75), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(StudioTheme.surface.opacity(0.82), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .stroke(StudioTheme.border, lineWidth: 1)

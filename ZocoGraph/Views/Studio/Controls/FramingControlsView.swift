@@ -34,14 +34,14 @@ public struct FramingControlsView: View {
                 } label: {
                     HStack(spacing: 8) {
                         Image(systemName: "viewfinder")
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(StudioTheme.accent)
                         Text("Centrar")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(StudioTheme.textPrimary)
                     }
                     .frame(maxWidth: .infinity)
-                    .frame(height: 44)
+                    .frame(minHeight: 44)
                     .background(StudioTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .overlay {
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -52,7 +52,7 @@ public struct FramingControlsView: View {
                 .padding(.horizontal, 16)
 
                 Text("Pellizca o arrastra el producto directamente en el lienzo")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.caption2.weight(.medium))
                     .foregroundStyle(StudioTheme.textMuted)
             }
         }
@@ -71,10 +71,10 @@ public struct FramingControlsView: View {
 
                 VStack(spacing: 1) {
                     Text(preset.displayName)
-                        .font(.system(size: 13, weight: .bold))
+                        .font(.footnote.weight(.bold))
                         .foregroundStyle(isSelected ? StudioTheme.onAccent : StudioTheme.textPrimary)
                     Text(preset.subtitle)
-                        .font(.system(size: 11, weight: .medium))
+                        .font(.caption2.weight(.medium))
                         .foregroundStyle(
                             isSelected ? StudioTheme.onAccent.opacity(0.78) : StudioTheme.textSecondary
                         )

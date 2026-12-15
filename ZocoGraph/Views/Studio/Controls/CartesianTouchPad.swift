@@ -20,6 +20,7 @@ public struct CartesianTouchPad: View {
     public var onInteractStart: (() -> Void)? = nil
     public var onReset: (() -> Void)? = nil
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isDragging = false
     @State private var wasNearCenterX = true
     @State private var wasNearCenterY = true
@@ -70,25 +71,6 @@ public struct CartesianTouchPad: View {
 
                 // Grilla fina de referencia y ejes centrales cruzados
                 referenceGrid(size: size)
-
-                // Brillo sutil lima Zoco bajo el selector para respuesta visual inmediata
-                if !isDimmed {
-                    Circle()
-                        .fill(
-                            RadialGradient(
-                                colors: [
-                                    StudioTheme.accent.opacity(isDragging ? 0.30 : 0.16),
-                                    Color.clear
-                                ],
-                                center: .center,
-                                startRadius: 4,
-                                endRadius: 44
-                            )
-                        )
-                        .frame(width: 88, height: 88)
-                        .position(x: puckX, y: puckY)
-                        .allowsHitTesting(false)
-                }
 
                 // Etiquetas semánticas mínimas en los bordes (cero números ni unidades)
                 edgeLabels(clampedX: clampedX, clampedY: clampedY)
@@ -173,15 +155,15 @@ public struct CartesianTouchPad: View {
 
     private func edgeLabels(clampedX: Double, clampedY: Double) -> some View {
         ZStack {
-            // Superior
+            // Superior e inferior
             VStack {
                 Text(topLabel)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.caption2.weight(.medium))
                     .foregroundStyle(labelColor(intensity: max(0, clampedY)))
                     .padding(.top, 6)
                 Spacer()
                 Text(bottomLabel)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.caption2.weight(.medium))
                     .foregroundStyle(labelColor(intensity: max(0, -clampedY)))
                     .padding(.bottom, 6)
             }
@@ -189,12 +171,12 @@ public struct CartesianTouchPad: View {
             // Izquierda y derecha
             HStack {
                 Text(leftLabel)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.caption2.weight(.medium))
                     .foregroundStyle(labelColor(intensity: max(0, -clampedX)))
                     .padding(.leading, 10)
                 Spacer()
                 Text(rightLabel)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.caption2.weight(.medium))
                     .foregroundStyle(labelColor(intensity: max(0, clampedX)))
                     .padding(.trailing, 10)
             }
@@ -207,27 +189,21 @@ public struct CartesianTouchPad: View {
             return StudioTheme.textMuted.opacity(0.45)
         }
         if intensity > 0.25 {
-            return StudioTheme.accentBright.opacity(min(0.65 + intensity * 0.35, 1.0))
+            return StudioTheme.textPrimary
         }
-        return StudioTheme.textSecondary.opacity(0.72)
+        return StudioTheme.textSecondary.opacity(0.75)
     }
 
     private var puckView: some View {
-        ZStack {
-            Circle()
-                .fill(StudioTheme.accent.opacity(isDragging ? 0.34 : 0.22))
-                .frame(width: isDragging ? 36 : 28, height: isDragging ? 36 : 28)
-
-            Circle()
-                .fill(StudioTheme.accent)
-                .frame(width: isDragging ? 18 : 16, height: isDragging ? 18 : 16)
-                .overlay {
-                    Circle()
-                        .stroke(StudioTheme.onAccent.opacity(0.25), lineWidth: 1)
-                }
-                .shadow(color: .black.opacity(0.45), radius: 5, y: 2)
-        }
-        .animation(.spring(response: 0.22, dampingFraction: 0.78), value: isDragging)
+        Circle()
+            .fill(StudioTheme.accent)
+            .frame(width: isDragging ? 20 : 16, height: isDragging ? 20 : 16)
+            .overlay {
+                Circle()
+                    .stroke(StudioTheme.background, lineWidth: 2)
+            }
+            .shadow(color: .black.opacity(0.4), radius: 4, y: 1)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: isDragging)
     }
 
     private func updateCoordinates(
@@ -269,9 +245,14 @@ public struct CartesianTouchPad: View {
         StudioHaptics.mediumImpact()
         wasNearCenterX = true
         wasNearCenterY = true
-        withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
+        if reduceMotion {
             x = 0.0
             y = 0.0
+        } else {
+            withAnimation(.easeOut(duration: 0.2)) {
+                x = 0.0
+                y = 0.0
+            }
         }
         onReset?()
     }

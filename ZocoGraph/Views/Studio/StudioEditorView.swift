@@ -83,9 +83,9 @@ public struct StudioEditorView: View {
                 onClose()
             } label: {
                 Image(systemName: "chevron.left")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.body.weight(.semibold))
                     .foregroundStyle(StudioTheme.textPrimary)
-                    .frame(width: 38, height: 38)
+                    .frame(width: 44, height: 44)
                     .background(StudioTheme.surface, in: Circle())
                     .overlay {
                         Circle().stroke(StudioTheme.border, lineWidth: 1)
@@ -98,9 +98,9 @@ public struct StudioEditorView: View {
 
             // Botón mantener presionado para comparar Antes / Después
             Image(systemName: "rectangle.on.rectangle")
-                .font(.system(size: 15, weight: .semibold))
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(viewModel.isComparingOriginal ? StudioTheme.onAccent : StudioTheme.textPrimary)
-                .frame(width: 38, height: 38)
+                .frame(width: 44, height: 44)
                 .background(
                     Circle().fill(viewModel.isComparingOriginal ? StudioTheme.accent : StudioTheme.surface)
                 )
@@ -129,9 +129,9 @@ public struct StudioEditorView: View {
                 viewModel.resetAllParameters()
             } label: {
                 Image(systemName: "arrow.counterclockwise")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(StudioTheme.textPrimary)
-                    .frame(width: 38, height: 38)
+                    .frame(width: 44, height: 44)
                     .background(StudioTheme.surface, in: Circle())
                     .overlay {
                         Circle().stroke(StudioTheme.border, lineWidth: 1)
@@ -145,10 +145,10 @@ public struct StudioEditorView: View {
                 showExportSheet = true
             } label: {
                 Text("Exportar")
-                    .font(.system(size: 14, weight: .bold))
+                    .font(.subheadline.weight(.bold))
                     .foregroundStyle(StudioTheme.onAccent)
                     .padding(.horizontal, 18)
-                    .frame(height: 38)
+                    .frame(minHeight: 44)
                     .background(StudioTheme.accent, in: Capsule())
             }
             .buttonStyle(.plain)
@@ -174,7 +174,7 @@ public struct StudioEditorView: View {
                             .controlSize(.large)
                             .tint(.white)
                         Text("Preparando tu producto...")
-                            .font(.system(size: 14, weight: .medium))
+                            .font(.subheadline.weight(.medium))
                             .foregroundStyle(StudioTheme.textSecondary)
                     }
                 } else {
@@ -197,7 +197,7 @@ public struct StudioEditorView: View {
                         if viewModel.isComparingOriginal {
                             VStack {
                                 Text("Original")
-                                    .font(.system(size: 12, weight: .semibold))
+                                    .font(.caption.weight(.semibold))
                                     .foregroundStyle(.white)
                                     .padding(.horizontal, 12)
                                     .padding(.vertical, 5)
@@ -400,9 +400,9 @@ public struct StudioEditorView: View {
                 } label: {
                     VStack(spacing: 4) {
                         Image(systemName: tab.iconName)
-                            .font(.system(size: 17, weight: isSelected ? .semibold : .regular))
+                            .font(.body.weight(isSelected ? .semibold : .regular))
                         Text(tab.title)
-                            .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
+                            .font(.caption2.weight(isSelected ? .semibold : .medium))
                     }
                     .foregroundStyle(isSelected ? StudioTheme.accent : StudioTheme.textMuted)
                     .frame(maxWidth: .infinity)

@@ -13,7 +13,7 @@ private struct RootStudioContainerView: View {
             if let initializationError {
                 VStack(spacing: 16) {
                     Image(systemName: "exclamationmark.octagon.fill")
-                        .font(.system(size: 48))
+                        .font(.largeTitle)
                         .foregroundStyle(.red)
                     Text("No se pudo iniciar ZocoGraph")
                         .font(.headline)
