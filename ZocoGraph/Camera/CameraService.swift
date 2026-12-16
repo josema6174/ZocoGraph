@@ -202,6 +202,14 @@ public final class CameraService: NSObject, @unchecked Sendable {
                 self.activePhotoContinuation = continuation
                 self.captureLock.unlock()
 
+                // La app opera en orientación vertical (Portrait); en iOS 17+ el sensor trasero
+                // entrega 0° (landscape) por defecto salvo que fijemos 90° en la conexión de captura
+                // para que el EXIF/archivo resultante quede correctamente vertical.
+                if let connection = self.photoOutput.connection(with: .video),
+                   connection.isVideoRotationAngleSupported(90) {
+                    connection.videoRotationAngle = 90
+                }
+
                 let settings = AVCapturePhotoSettings()
                 settings.photoQualityPrioritization = .quality
 

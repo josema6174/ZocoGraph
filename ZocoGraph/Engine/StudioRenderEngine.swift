@@ -7,6 +7,27 @@ import CoreGraphics
 public struct LoadedStudioSession: Sendable, Equatable {
     public let originalPixelSize: CGSize
     public let previewPixelSize: CGSize
+    public let availableInstanceCount: Int
+    public let selectedInstanceCount: Int
+
+    public init(
+        originalPixelSize: CGSize,
+        previewPixelSize: CGSize,
+        availableInstanceCount: Int = 1,
+        selectedInstanceCount: Int = 1
+    ) {
+        self.originalPixelSize = originalPixelSize
+        self.previewPixelSize = previewPixelSize
+        self.availableInstanceCount = availableInstanceCount
+        self.selectedInstanceCount = selectedInstanceCount
+    }
+}
+
+/// Resultado de tocar sobre el lienzo para sumar o quitar un objeto secundario.
+public enum InstanceToggleResult: Sendable, Equatable {
+    case added(selectedCount: Int)
+    case removed(selectedCount: Int)
+    case unchanged
 }
 
 /// Actor principal del motor gráfico (Etapa 4 y coordinación de Doble Resolución).
@@ -28,16 +49,20 @@ public actor StudioRenderEngine {
 
     private struct SessionAssets {
         let fullResSource: CIImage
-        let fullResRawMask: CIImage
+        var fullResRawMask: CIImage
         let fullResPixelSize: CGSize
 
         let previewSource: CIImage
-        let previewRawMask: CIImage
+        var previewRawMask: CIImage
         let previewPixelSize: CGSize
 
         /// Bounding box normalizado `[0, 1] x [0, 1]` del producto real en coordenadas CoreImage
         /// (origen inferior-izquierdo). Compartido entre Preview y Exportación Full-Res.
-        let normalizedSubjectBounds: CGRect
+        var normalizedSubjectBounds: CGRect
+
+        /// Contexto de instancias Vision para alternar accesorios secundarios mediante toque.
+        let instanceContext: InstanceSegmentationContext?
+        var selectedInstances: IndexSet
     }
 
     private var session: SessionAssets?
@@ -121,14 +146,99 @@ public actor StudioRenderEngine {
             previewSource: bakedPreviewSource,
             previewRawMask: bakedPreviewMask,
             previewPixelSize: bakedPreviewSource.extent.size,
-            normalizedSubjectBounds: normalizedBounds
+            normalizedSubjectBounds: normalizedBounds,
+            instanceContext: segmented.instanceContext,
+            selectedInstances: segmented.selectedInstances
         )
         self.session = assets
 
+        let totalInstances = max(1, segmented.instanceContext?.allInstances.count ?? 1)
         return LoadedStudioSession(
             originalPixelSize: assets.fullResPixelSize,
-            previewPixelSize: assets.previewPixelSize
+            previewPixelSize: assets.previewPixelSize,
+            availableInstanceCount: totalInstances,
+            selectedInstanceCount: max(1, segmented.selectedInstances.count)
         )
+    }
+
+    // MARK: - Selección Interactiva de Instancias Secundarias (Toque en Lienzo)
+
+    /// Alterna (añade o quita) una instancia detectada por Vision al tocar una coordenada
+    /// normalizada en el lienzo SwiftUI (`x ∈ [0, 1]` izq→der, `y ∈ [0, 1]` arriba→abajo).
+    ///
+    /// Conversión de coordenadas SwiftUI → CoreImage → Fuente:
+    /// 1. `ciCanvasPoint = (nx * canvasW, (1 - ny) * canvasH)` (inversión vertical SwiftUI → CoreImage).
+    /// 2. Se aplica la inversa de `subjectTransform` para obtener las coordenadas en la imagen fuente.
+    /// 3. Se consulta `InstanceSegmentationContext` para identificar la instancia tocada.
+    public func toggleInstance(
+        atNormalizedSwiftUICanvasPoint point: CGPoint,
+        framing: FramingParameters
+    ) throws -> InstanceToggleResult {
+        guard var currentSession = session,
+              let context = currentSession.instanceContext,
+              context.allInstances.count > 1 else {
+            return .unchanged
+        }
+
+        let canvasSize = framing.aspectRatio.canvasSize(maxDimension: Self.previewMaxDimension)
+        let (subjectTransform, _) = computeSubjectPlacement(
+            sourceSize: currentSession.previewPixelSize,
+            normalizedSubjectBounds: currentSession.normalizedSubjectBounds,
+            canvasSize: canvasSize,
+            framing: framing
+        )
+
+        // Conversión explícita SwiftUI (+Y abajo) → CoreImage (+Y arriba).
+        let ciCanvasPoint = CGPoint(
+            x: point.x * canvasSize.width,
+            y: (1.0 - point.y) * canvasSize.height
+        )
+
+        let sourcePoint = ciCanvasPoint.applying(subjectTransform.inverted())
+        let normSourcePoint = CGPoint(
+            x: sourcePoint.x / max(currentSession.previewPixelSize.width, 1.0),
+            y: sourcePoint.y / max(currentSession.previewPixelSize.height, 1.0)
+        )
+
+        guard let tappedID = context.instanceID(atNormalizedCoreImagePoint: normSourcePoint) else {
+            return .unchanged
+        }
+
+        var updatedSelection = currentSession.selectedInstances
+        let wasSelected = updatedSelection.contains(tappedID)
+
+        if wasSelected {
+            // Nunca dejamos 0 objetos seleccionados.
+            guard updatedSelection.count > 1 else {
+                return .unchanged
+            }
+            updatedSelection.remove(tappedID)
+        } else {
+            updatedSelection.insert(tappedID)
+        }
+
+        let newFullMask = try context.generateAlignedMask(for: updatedSelection)
+        let newBounds = MaskRefinementFilter.computeNormalizedSubjectBounds(
+            mask: newFullMask,
+            context: metalProvider.ciContext
+        )
+
+        let maxSide = max(currentSession.fullResPixelSize.width, currentSession.fullResPixelSize.height)
+        let previewScale = min(1.0, Self.previewMaxDimension / max(maxSide, 1.0))
+        let newPreviewMaskRaw = previewScale < 1.0
+            ? downsample(newFullMask, scale: previewScale)
+            : newFullMask
+        let bakedNewPreviewMask = (try? metalProvider.bakeToGPUImage(newPreviewMaskRaw)) ?? newPreviewMaskRaw
+
+        currentSession.fullResRawMask = newFullMask
+        currentSession.previewRawMask = bakedNewPreviewMask
+        currentSession.normalizedSubjectBounds = newBounds
+        currentSession.selectedInstances = updatedSelection
+        self.session = currentSession
+
+        return wasSelected
+            ? .removed(selectedCount: updatedSelection.count)
+            : .added(selectedCount: updatedSelection.count)
     }
 
     // MARK: - Vista Previa en Tiempo Real (≤1080px)
@@ -265,21 +375,37 @@ public actor StudioRenderEngine {
             resolutionScale: sourceScale
         )
 
-        // --- ENCUADRE DEL SUJETO SOBRE EL LIENZO ---
-        let (subjectTransform, subjectFrameInCanvas) = computeSubjectPlacement(
+        // --- ENCUADRE AUTOMÁTICO POR BOUNDING BOX Y RECORTE ESTRICTO ---
+        let (subjectTransform, subjectFrameInCanvas, subjectCropRectInSource) = computeSubjectPlacementWithCrop(
             sourceSize: sourceImage.extent.size,
             normalizedSubjectBounds: normalizedSubjectBounds,
             canvasSize: canvasSize,
             framing: parameters.framing
         )
 
-        let positionedSource = sourceImage.transformed(by: subjectTransform)
-        let positionedMask = refinedMask.transformed(by: subjectTransform)
+        // Recortamos el producto y su máscara al rectángulo del sujeto con margen holgado
+        // para anti-aliasing y componemos la máscara sobre negro opaco (R = 0, A = 1)
+        // evitando cortes rectos y fugas alfa en sombras y Light Wrap.
+        let bleed = CGFloat(max(12.0, 12.0 * sourceScale))
+        let safeCropRect = subjectCropRectInSource
+            .insetBy(dx: -bleed, dy: -bleed)
+            .intersection(sourceImage.extent)
 
-        // --- ETAPA 4A: Ajustes de color exclusivos del producto ---
+        let opaqueBlack = CIImage(color: CIColor(red: 0, green: 0, blue: 0, alpha: 1))
+        let croppedSource = sourceImage.cropped(to: safeCropRect)
+        let croppedMask = refinedMask
+            .cropped(to: safeCropRect)
+            .composited(over: opaqueBlack)
+            .cropped(to: safeCropRect)
+
+        let positionedSource = croppedSource.transformed(by: subjectTransform)
+        let positionedMask = croppedMask.transformed(by: subjectTransform)
+
+        // --- ETAPA 4A: Ajustes de color exclusivos del producto (Studio Polish + Relighting) ---
         let colorAdjustedProduct = applyProductColorAdjustments(
             to: positionedSource,
-            lighting: parameters.lighting
+            lighting: parameters.lighting,
+            backgroundStyle: parameters.background
         )
 
         // Recortamos el producto usando la máscara refinada (transparente fuera del producto).
@@ -303,32 +429,22 @@ public actor StudioRenderEngine {
         )
 
         // --- ETAPA 4C: Fondo ---
-        var composite = BackgroundGenerator.makeBackground(
+        let backgroundLayer = BackgroundGenerator.makeBackground(
             style: parameters.background,
             canvasSize: canvasSize
         )
 
-        // --- ETAPA 4D: Sombra proyectada (Cast Shadow) ---
-        if let castShadow = ShadowComposer.makeCastShadow(
+        // --- ETAPA 4D y 4E: Doble Sombra Tintada con CIMultiplyCompositing (Cast → Contact) ---
+        let composite = ShadowComposer.applyStudioShadows(
+            over: backgroundLayer,
             positionedMask: positionedMask,
             subjectFrameInCanvas: subjectFrameInCanvas,
-            parameters: parameters.castShadow,
+            backgroundStyle: parameters.background,
+            contactParameters: parameters.contactShadow,
+            castParameters: parameters.castShadow,
             resolutionScale: resolutionScale,
             canvasRect: canvasRect
-        ) {
-            composite = castShadow.composited(over: composite)
-        }
-
-        // --- ETAPA 4E: Sombra de contacto (Contact Shadow) ---
-        if let contactShadow = ShadowComposer.makeContactShadow(
-            positionedMask: positionedMask,
-            subjectFrameInCanvas: subjectFrameInCanvas,
-            parameters: parameters.contactShadow,
-            resolutionScale: resolutionScale,
-            canvasRect: canvasRect
-        ) {
-            composite = contactShadow.composited(over: composite)
-        }
+        )
 
         // --- COMPOSICIÓN FINAL: Producto encima de las sombras y el fondo ---
         let finalImage = wrappedProduct.composited(over: composite)
@@ -349,6 +465,21 @@ public actor StudioRenderEngine {
         canvasSize: CGSize,
         framing: FramingParameters
     ) -> (transform: CGAffineTransform, subjectFrameInCanvas: CGRect) {
+        let result = computeSubjectPlacementWithCrop(
+            sourceSize: sourceSize,
+            normalizedSubjectBounds: normalizedSubjectBounds,
+            canvasSize: canvasSize,
+            framing: framing
+        )
+        return (result.transform, result.subjectFrameInCanvas)
+    }
+
+    private nonisolated func computeSubjectPlacementWithCrop(
+        sourceSize: CGSize,
+        normalizedSubjectBounds: CGRect,
+        canvasSize: CGSize,
+        framing: FramingParameters
+    ) -> (transform: CGAffineTransform, subjectFrameInCanvas: CGRect, subjectCropRectInSource: CGRect) {
         let subjectRectInSource = CGRect(
             x: normalizedSubjectBounds.origin.x * sourceSize.width,
             y: normalizedSubjectBounds.origin.y * sourceSize.height,
@@ -356,7 +487,12 @@ public actor StudioRenderEngine {
             height: max(normalizedSubjectBounds.height * sourceSize.height, 1.0)
         )
 
-        let marginPx = CGFloat(framing.margin) * min(canvasSize.width, canvasSize.height)
+        // Margen equilibrado proporcional al lado mayor del lienzo (~18% por defecto → producto ocupa ~64%–72%).
+        let referenceSide = max(canvasSize.width, canvasSize.height)
+        let marginPx = min(
+            CGFloat(framing.margin) * referenceSide,
+            min(canvasSize.width, canvasSize.height) * 0.40
+        )
         let availableWidth = max(canvasSize.width - 2.0 * marginPx, 2.0)
         let availableHeight = max(canvasSize.height - 2.0 * marginPx, 2.0)
 
@@ -389,44 +525,63 @@ public actor StudioRenderEngine {
             width: scaledWidth,
             height: scaledHeight
         )
-        return (transform, frameInCanvas)
+        return (transform, frameInCanvas, subjectRectInSource)
     }
 
-    /// Aplica exposición, contraste y temperatura exclusivamente sobre el producto.
+    /// Aplica revelado sutil de estudio (*Studio Polish* compatible con espacio lineal GPU:
+    /// leve realce fotográfico `+0.08 EV` que mantiene blancos luminosos sin lavar negros,
+    /// `contrast * 1.02`, `saturation: 1.04` y armonización suave ~5% hacia el fondo)
+    /// combinado con los ajustes manuales del usuario.
     private nonisolated func applyProductColorAdjustments(
         to productImage: CIImage,
-        lighting: ProductLightingParameters
+        lighting: ProductLightingParameters,
+        backgroundStyle: BackgroundStyle
     ) -> CIImage {
         var current = productImage
 
-        if abs(lighting.exposure) > 0.001 {
+        // En espacio de trabajo `extendedLinearSRGB`, usamos exposición fotográfica (+0.08 EV)
+        // en lugar de `brightness` aditivo para iluminar blancos manteniendo negros profundos.
+        let effectiveExposure = lighting.exposure + 0.08
+        if abs(effectiveExposure) > 0.001 {
             let exposureFilter = CIFilter.exposureAdjust()
             exposureFilter.inputImage = current
-            exposureFilter.ev = Float(lighting.exposure)
+            exposureFilter.ev = Float(effectiveExposure)
             current = exposureFilter.outputImage ?? current
         }
 
-        if abs(lighting.contrast - 1.0) > 0.001 {
-            let controls = CIFilter.colorControls()
-            controls.inputImage = current
-            controls.contrast = Float(lighting.contrast)
-            controls.brightness = 0.0
-            controls.saturation = 1.0
-            current = controls.outputImage ?? current
-        }
+        let effectiveContrast = min(max(lighting.contrast * 1.02, 0.5), 1.55)
+        let controls = CIFilter.colorControls()
+        controls.inputImage = current
+        controls.contrast = Float(effectiveContrast)
+        controls.brightness = 0.0
+        controls.saturation = 1.04
+        current = controls.outputImage ?? current
 
-        if abs(lighting.temperatureShift) > 1.0 {
+        // Armonización muy sutil de balance de blancos (~5% hacia el fondo) sumada al ajuste manual.
+        // En `CITemperatureAndTint`, subir `neutral.x` respecto a `targetNeutral.x` (6500K)
+        // compensa luz fría añadiendo calidez; bajarlo enfría hacia azul.
+        let autoBackgroundShift = estimatedBackgroundTemperatureShift(for: backgroundStyle)
+        let totalTemperatureShift = min(max(lighting.temperatureShift + autoBackgroundShift, -2000.0), 2000.0)
+
+        if abs(totalTemperatureShift) > 1.0 {
             let tempFilter = CIFilter.temperatureAndTint()
             tempFilter.inputImage = current
-            tempFilter.neutral = CIVector(x: 6500.0, y: 0.0)
-            tempFilter.targetNeutral = CIVector(
-                x: CGFloat(6500.0 + lighting.temperatureShift),
-                y: 0.0
-            )
+            tempFilter.neutral = CIVector(x: CGFloat(6500.0 + totalTemperatureShift), y: 0.0)
+            tempFilter.targetNeutral = CIVector(x: 6500.0, y: 0.0)
             current = tempFilter.outputImage ?? current
         }
 
         return current
+    }
+
+    /// Estima un desplazamiento mínimo de temperatura (~5%) hacia el tono del fondo activo
+    /// para quitar dominantes frías sin amarillear porcelana ni productos blancos.
+    private nonisolated func estimatedBackgroundTemperatureShift(for style: BackgroundStyle) -> Double {
+        guard !style.isTransparent else { return 0.0 }
+        let bg = style.dominantColor
+        let warmthIndex = bg.red - bg.blue
+        guard abs(warmthIndex) > 0.015 else { return 0.0 }
+        return min(max(warmthIndex * 360.0, -120.0), 120.0)
     }
 
     /// Ejecuta el shader Metal `lightWrapKernel` (1%–3% del color del fondo en el perímetro).
@@ -474,7 +629,7 @@ public actor StudioRenderEngine {
         }
 
         // Fallback GPU CoreImage puro (si el bundle de test no incluye el metallib):
-        // Obtiene el perímetro restando una máscara erosionada a la máscara original.
+        // Obtiene el anillo perimetral (`refinedMask - erodedMask`) suavizado para evitar bandas.
         let innerErosion = CIFilter.morphologyMinimum()
         innerErosion.inputImage = mask.clampedToExtent()
         innerErosion.radius = wrapWidth
@@ -483,7 +638,12 @@ public actor StudioRenderEngine {
         let diff = CIFilter.subtractBlendMode()
         diff.inputImage = innerMask
         diff.backgroundImage = mask
-        let edgeMask = (diff.outputImage ?? CIImage.empty()).cropped(to: canvasRect)
+        let rawEdgeMask = (diff.outputImage ?? CIImage.empty()).cropped(to: canvasRect)
+
+        let edgeBlur = CIFilter.gaussianBlur()
+        edgeBlur.inputImage = rawEdgeMask.clampedToExtent()
+        edgeBlur.radius = max(0.8, wrapWidth * 0.45)
+        let edgeMask = (edgeBlur.outputImage ?? rawEdgeMask).cropped(to: canvasRect)
 
         let tintColor = StudioColor(
             red: backgroundColor.red,

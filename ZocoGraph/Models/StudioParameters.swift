@@ -13,14 +13,14 @@ public struct ContactShadowParameters: Equatable, Sendable {
 
     public init(
         isEnabled: Bool = true,
-        opacity: Double = 0.72,
-        verticalCompression: Double = 0.20,
-        blurRadius: Double = 14.0
+        opacity: Double = 0.60,
+        verticalCompression: Double = 0.18,
+        blurRadius: Double = 22.0
     ) {
         self.isEnabled = isEnabled
         self.opacity = min(max(opacity, 0.0), 1.0)
         self.verticalCompression = min(max(verticalCompression, 0.15), 0.25)
-        self.blurRadius = min(max(blurRadius, 2.0), 40.0)
+        self.blurRadius = min(max(blurRadius, 2.0), 50.0)
     }
 }
 
@@ -39,10 +39,10 @@ public struct CastShadowParameters: Equatable, Sendable {
 
     public init(
         isEnabled: Bool = true,
-        lightAngleDegrees: Double = 35.0,
-        distance: Double = 0.38,
-        blurRadius: Double = 36.0,
-        opacity: Double = 0.22
+        lightAngleDegrees: Double = 42.0,
+        distance: Double = 0.36,
+        blurRadius: Double = 40.0,
+        opacity: Double = 0.20
     ) {
         self.isEnabled = isEnabled
         self.lightAngleDegrees = lightAngleDegrees.truncatingRemainder(dividingBy: 360.0)
@@ -90,7 +90,7 @@ public struct FramingParameters: Equatable, Sendable {
     public init(
         aspectRatio: AspectRatioPreset = .square,
         scale: Double = 1.0,
-        margin: Double = 0.12,
+        margin: Double = 0.18,
         normalizedOffsetX: Double = 0.0,
         normalizedOffsetY: Double = 0.0
     ) {

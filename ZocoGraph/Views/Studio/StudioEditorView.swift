@@ -193,22 +193,11 @@ public struct StudioEditorView: View {
                             magneticCenterGuides
                         }
 
-                        // Etiqueta discreta al comparar con la foto original
+                        // Etiqueta discreta al comparar original o al añadir/quitar un objeto por toque
                         if viewModel.isComparingOriginal {
-                            VStack {
-                                Text("Original")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.white)
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 5)
-                                    .background(.black.opacity(0.68), in: Capsule())
-                                    .overlay {
-                                        Capsule().stroke(StudioTheme.border, lineWidth: 1)
-                                    }
-                                    .padding(.top, 12)
-                                Spacer()
-                            }
-                            .transition(.opacity)
+                            canvasStatusBadge("Original")
+                        } else if let feedback = viewModel.instanceSelectionFeedback {
+                            canvasStatusBadge(feedback)
                         }
                     }
                     .frame(width: fittedSize.width, height: fittedSize.height)
@@ -222,13 +211,55 @@ public struct StudioEditorView: View {
                     .gesture(productDragGesture(canvasSize: fittedSize))
                     .simultaneousGesture(productPinchGesture)
                     .simultaneousGesture(canvasCompareGesture)
+                    .simultaneousGesture(productTapToggleGesture(canvasSize: fittedSize))
                     .animation(.easeInOut(duration: 0.16), value: viewModel.isComparingOriginal)
+                    .animation(.easeInOut(duration: 0.16), value: viewModel.instanceSelectionFeedback)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
+    }
+
+    private func canvasStatusBadge(_ title: String) -> some View {
+        VStack {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 5)
+                .background(.black.opacity(0.68), in: Capsule())
+                .overlay {
+                    Capsule().stroke(StudioTheme.border, lineWidth: 1)
+                }
+                .padding(.top, 12)
+            Spacer()
+        }
+        .allowsHitTesting(false)
+        .transition(.opacity)
+    }
+
+    private func productTapToggleGesture(canvasSize: CGSize) -> some Gesture {
+        SpatialTapGesture()
+            .onEnded { value in
+                guard viewModel.hasSecondaryInstances,
+                      !isDraggingProduct,
+                      !isHoldingCanvasCompare,
+                      pinchStartScale == nil else {
+                    return
+                }
+                let normalized = CGPoint(
+                    x: min(max(value.location.x / max(canvasSize.width, 1), 0), 1),
+                    y: min(max(value.location.y / max(canvasSize.height, 1), 0), 1)
+                )
+                Task {
+                    let changed = await viewModel.handleCanvasTap(normalizedSwiftUIPoint: normalized)
+                    if changed {
+                        StudioHaptics.selection()
+                    }
+                }
+            }
     }
 
     private var magneticCenterGuides: some View {

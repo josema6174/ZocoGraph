@@ -95,40 +95,40 @@ public struct ShadowControlsView: View {
         case .grounded:
             contactShadow = ContactShadowParameters(
                 isEnabled: true,
-                opacity: 0.78,
-                verticalCompression: 0.20,
-                blurRadius: 9.0
+                opacity: 0.60,
+                verticalCompression: 0.18,
+                blurRadius: 20.0
             )
             castShadow.isEnabled = false
 
         case .studio:
             contactShadow = ContactShadowParameters(
                 isEnabled: true,
-                opacity: 0.82,
-                verticalCompression: 0.21,
-                blurRadius: 11.0
+                opacity: 0.62,
+                verticalCompression: 0.18,
+                blurRadius: 22.0
             )
             castShadow = CastShadowParameters(
                 isEnabled: true,
-                lightAngleDegrees: 32.0,
-                distance: 0.58,
-                blurRadius: 24.0,
-                opacity: 0.30
+                lightAngleDegrees: 42.0,
+                distance: 0.36,
+                blurRadius: 40.0,
+                opacity: 0.20
             )
 
         case .floating:
             contactShadow = ContactShadowParameters(
                 isEnabled: true,
-                opacity: 0.68,
-                verticalCompression: 0.25,
-                blurRadius: 18.0
+                opacity: 0.45,
+                verticalCompression: 0.24,
+                blurRadius: 32.0
             )
             castShadow = CastShadowParameters(
                 isEnabled: true,
-                lightAngleDegrees: 78.0,
+                lightAngleDegrees: 82.0,
                 distance: 0.78,
-                blurRadius: 34.0,
-                opacity: 0.32
+                blurRadius: 52.0,
+                opacity: 0.25
             )
         }
     }
@@ -170,7 +170,7 @@ public struct ShadowControlsView: View {
         Binding(
             get: {
                 guard contactShadow.isEnabled || castShadow.isEnabled else { return -0.3 }
-                let t = (contactShadow.opacity - 0.45) / 0.51
+                let t = (contactShadow.opacity - 0.38) / 0.47
                 return min(max(t * 2.0 - 1.0, -1.0), 1.0)
             },
             set: { newY in
@@ -178,9 +178,9 @@ public struct ShadowControlsView: View {
                 let t = (clampedY + 1.0) * 0.5 // 0 = sutil/difusa, 1 = marcada/definida
 
                 contactShadow.isEnabled = true
-                contactShadow.opacity = 0.45 + t * 0.51         // 0.45 ... 0.96
-                contactShadow.blurRadius = 18.0 - t * 11.0      // 18 px (difusa) ... 7 px (definida)
-                contactShadow.verticalCompression = 0.16 + t * 0.09 // 0.16 ... 0.25
+                contactShadow.opacity = 0.38 + t * 0.47         // 0.38 ... 0.85
+                contactShadow.blurRadius = 28.0 - t * 14.0      // 28 px (muy difusa) ... 14 px (suave pero firme)
+                contactShadow.verticalCompression = 0.16 + t * 0.08 // 0.16 ... 0.24
 
                 if castShadow.isEnabled {
                     let currentX = shadowDirectionXBinding.wrappedValue
@@ -191,8 +191,8 @@ public struct ShadowControlsView: View {
     }
 
     private func applyCastProfile(presenceT t: Double, horizontalX x: Double) {
-        castShadow.opacity = 0.14 + t * 0.21                    // 0.14 ... 0.35 (rango completo del motor)
-        castShadow.blurRadius = 38.0 - t * 24.0                 // 38 px (suave) ... 14 px (nítida y visible)
-        castShadow.distance = min(max(0.32 + t * 0.36 + abs(x) * 0.34, 0.25), 1.0)
+        castShadow.opacity = 0.12 + t * 0.20                    // 0.12 ... 0.32
+        castShadow.blurRadius = 48.0 - t * 24.0                 // 48 px (suave) ... 24 px (definida)
+        castShadow.distance = min(max(0.24 + t * 0.34 + abs(x) * 0.30, 0.20), 1.0)
     }
 }

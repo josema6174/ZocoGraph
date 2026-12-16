@@ -65,6 +65,11 @@ public final class StudioViewModel {
     /// Última imagen compuesta en GPU (≤1080px) entregada a `MetalPreviewView`.
     public private(set) var previewCIImage: CIImage?
     public private(set) var activeError: StudioError?
+    public private(set) var instanceSelectionFeedback: String?
+
+    public var hasSecondaryInstances: Bool {
+        (sessionInfo?.availableInstanceCount ?? 1) > 1
+    }
 
     // MARK: - Estado de Exportación Full-Res
     public var exportConfiguration: ExportConfiguration = ExportConfiguration()
@@ -79,6 +84,7 @@ public final class StudioViewModel {
     private let photoLibraryService: PhotoLibraryService
 
     private var previewRenderTask: Task<Void, Never>?
+    private var feedbackClearTask: Task<Void, Never>?
     private var renderGeneration: UInt64 = 0
 
     public init(
@@ -136,6 +142,61 @@ public final class StudioViewModel {
 
     public func dismissError() {
         activeError = nil
+    }
+
+    /// Alterna (añade o quita) un objeto secundario cercano al tocar sobre el lienzo.
+    @discardableResult
+    public func handleCanvasTap(normalizedSwiftUIPoint point: CGPoint) async -> Bool {
+        guard hasSecondaryInstances, !isSegmenting, !isComparingOriginal else {
+            return false
+        }
+
+        do {
+            let result = try await renderEngine.toggleInstance(
+                atNormalizedSwiftUICanvasPoint: point,
+                framing: parameters.framing
+            )
+            switch result {
+            case .added(let count):
+                updateSessionSelectedCount(count)
+                showTransientFeedback("Objeto añadido")
+                await renderPreviewNow()
+                return true
+            case .removed(let count):
+                updateSessionSelectedCount(count)
+                showTransientFeedback("Objeto quitado")
+                await renderPreviewNow()
+                return true
+            case .unchanged:
+                return false
+            }
+        } catch let error as StudioError {
+            activeError = error
+            return false
+        } catch {
+            activeError = .renderFailed(error.localizedDescription)
+            return false
+        }
+    }
+
+    private func updateSessionSelectedCount(_ count: Int) {
+        guard let current = sessionInfo else { return }
+        sessionInfo = LoadedStudioSession(
+            originalPixelSize: current.originalPixelSize,
+            previewPixelSize: current.previewPixelSize,
+            availableInstanceCount: current.availableInstanceCount,
+            selectedInstanceCount: count
+        )
+    }
+
+    private func showTransientFeedback(_ message: String) {
+        feedbackClearTask?.cancel()
+        instanceSelectionFeedback = message
+        feedbackClearTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(1500))
+            guard !Task.isCancelled else { return }
+            self?.instanceSelectionFeedback = nil
+        }
     }
 
     // MARK: - Renderizado Reactivo a 60 FPS (Coalesced)

@@ -2,19 +2,22 @@ import Foundation
 import CoreImage
 import CoreImage.CIFilterBuiltins
 
-/// Etapa 3 del Pipeline: Refinamiento de Bordes (Alpha Matting).
+/// Etapa 3 del Pipeline: Refinamiento de Bordes Anti-Aliased (Alpha Matting).
 ///
-/// Aplica erosión morfológica mínima (`CIMorphologyMinimum` de 1 a 2 px) para
-/// eliminar halos residuales del fondo original y suavizado guiado (`CIGuidedFilter`)
-/// usando la imagen RGB como guía de contorno.
+/// 1. Aplica erosión morfológica proporcional (`CIMorphologyMinimum`, 1–2 px de referencia)
+///    para recortar halos del fondo original.
+/// 2. Aplica un desenfoque gaussiano muy sutil (`CIGaussianBlur`, ~0.9 px escalado) para
+///    suavizar el escalonado del kernel cuadrado de la erosión sobre curvas.
+/// 3. Refina la pendiente del borde con `CIColorMatrix` (`clamp((m - 0.15) * 1.35, 0, 1)`)
+///    para obtener contornos lisos, nítidos y sin halos en Preview y Exportación Full-Res.
 public enum MaskRefinementFilter {
 
-    /// Refina la máscara cruda de Vision preservando bordes nítidos y sin halos.
+    /// Refina la máscara cruda de Vision preservando bordes curvos lisos y sin halos.
     ///
     /// - Parameters:
     ///   - rawMask: Máscara alfa en escala de grises `[0, 1]` proveniente de Vision.
     ///   - guideImage: Imagen RGB normalizada del producto (mismas dimensiones que `rawMask`).
-    ///   - erosionRadiusPx: Radio de erosión en píxeles de referencia (1.0...2.0 px sobre 1080px).
+    ///   - erosionRadiusPx: Radio base de erosión (`1.0...2.0` según especificación).
     ///   - resolutionScale: Factor proporcional al tamaño actual (`maxDim / 1080.0`) para que
     ///     Preview y Exportación Full-Res produzcan exactamente el mismo refinamiento visual.
     public static func refine(
@@ -23,47 +26,49 @@ public enum MaskRefinementFilter {
         erosionRadiusPx: Double,
         resolutionScale: Double
     ) -> CIImage {
-        let clampedBaseRadius = min(max(erosionRadiusPx, 1.0), 2.0)
-        let scaledErosionRadius = Float(max(1.0, clampedBaseRadius * resolutionScale))
+        _ = guideImage
         let targetExtent = rawMask.extent
+        let clampedBaseRadius = min(max(erosionRadiusPx, 1.0), 2.0)
 
-        // 1. Erosión morfológica mínima (CIMorphologyMinimum) para recortar halos del fondo.
-        let clampedMask = rawMask.clampedToExtent()
+        // 1. Erosión morfológica mínima proporcional al ancho de la imagen para eliminar halos.
+        //    Ej.: ~1.0 px en preview 1080px y ~2.5–3.5 px en captura Full-Res 12MP.
+        let proportionalErosion = (Double(targetExtent.width) / 1600.0) * (clampedBaseRadius / 1.5)
+        let scaledErosionRadius = Float(max(1.0, proportionalErosion))
+
         let morphology = CIFilter.morphologyMinimum()
-        morphology.inputImage = clampedMask
+        morphology.inputImage = rawMask.clampedToExtent()
         morphology.radius = scaledErosionRadius
-
         let erodedMask = (morphology.outputImage ?? rawMask).cropped(to: targetExtent)
 
-        // 2. Suavizado guiado (CIGuidedFilter) guiado por la imagen RGB original.
-        //    CIGuidedFilter requiere entradas con extensión finita (no infinita).
-        let guidedOutput: CIImage
-        if let guided = CIFilter(name: "CIGuidedFilter") {
-            let guidedRadius = Float(max(2.0, 4.0 * resolutionScale))
-            guided.setValue(erodedMask.cropped(to: targetExtent), forKey: kCIInputImageKey)
-            guided.setValue(guideImage.cropped(to: targetExtent), forKey: "inputGuideImage")
-            guided.setValue(guidedRadius, forKey: kCIInputRadiusKey)
-            guided.setValue(Float(0.002), forKey: "inputEpsilon")
-            if let candidate = guided.outputImage, !candidate.extent.isEmpty {
-                guidedOutput = candidate.cropped(to: targetExtent)
-            } else {
-                guidedOutput = erodedMask
-            }
-        } else {
-            // Fallback de contorno suave en caso de que el filtro no esté disponible.
-            let blur = CIFilter.gaussianBlur()
-            blur.inputImage = erodedMask.clampedToExtent()
-            blur.radius = Float(max(0.5, 0.75 * resolutionScale))
-            guidedOutput = (blur.outputImage ?? erodedMask).cropped(to: targetExtent)
-        }
+        // 2. Desenfoque gaussiano muy suave (~0.9 px en referencia 1080px, escalado)
+        //    para eliminar el escalonado ("dientes de sierra") en bordes curvos.
+        let aaBlur = CIFilter.gaussianBlur()
+        aaBlur.inputImage = erodedMask.clampedToExtent()
+        aaBlur.radius = Float(max(0.85, 0.95 * resolutionScale))
+        let softenedMask = (aaBlur.outputImage ?? erodedMask).cropped(to: targetExtent)
 
-        // 3. Clamp estricto a [0, 1] para evitar sobrepasos numéricos en la composición.
+        // 3. Curva de contraste de borde anti-aliased:
+        //    m' = clamp((m - 0.15) * 1.35, 0, 1) = clamp(m * 1.35 - 0.2025, 0, 1)
+        //    Elimina neblina residual < 15% manteniendo transición suave en el perímetro.
+        let contrastMatrix = CIFilter.colorMatrix()
+        contrastMatrix.inputImage = softenedMask
+        let slope: CGFloat = 1.35
+        let bias: CGFloat = -0.15 * slope // -0.2025
+        contrastMatrix.rVector = CIVector(x: slope, y: 0, z: 0, w: 0)
+        contrastMatrix.gVector = CIVector(x: 0, y: slope, z: 0, w: 0)
+        contrastMatrix.bVector = CIVector(x: 0, y: 0, z: slope, w: 0)
+        contrastMatrix.aVector = CIVector(x: 0, y: 0, z: 0, w: slope)
+        contrastMatrix.biasVector = CIVector(x: bias, y: bias, z: bias, w: bias)
+
+        let sharpenedMask = (contrastMatrix.outputImage ?? softenedMask).cropped(to: targetExtent)
+
+        // 4. Clamp estricto a [0, 1] para evitar sobrepasos numéricos en composición GPU.
         let clampFilter = CIFilter.colorClamp()
-        clampFilter.inputImage = guidedOutput
+        clampFilter.inputImage = sharpenedMask
         clampFilter.minComponents = CIVector(x: 0, y: 0, z: 0, w: 0)
         clampFilter.maxComponents = CIVector(x: 1, y: 1, z: 1, w: 1)
 
-        return (clampFilter.outputImage ?? guidedOutput).cropped(to: targetExtent)
+        return (clampFilter.outputImage ?? sharpenedMask).cropped(to: targetExtent)
     }
 
     /// Calcula el rectángulo normalizado `[0, 1] x [0, 1]` que encierra el producto real
@@ -81,7 +86,7 @@ public enum MaskRefinementFilter {
             return CGRect(x: 0, y: 0, width: 1, height: 1)
         }
 
-        let proxyMax: CGFloat = 128.0
+        let proxyMax: CGFloat = 256.0
         let scale = min(proxyMax / extent.width, proxyMax / extent.height, 1.0)
         let proxyWidth = max(1, Int(floor(extent.width * scale)))
         let proxyHeight = max(1, Int(floor(extent.height * scale)))
@@ -107,7 +112,8 @@ public enum MaskRefinementFilter {
             colorSpace: graySpace
         )
 
-        let threshold: UInt8 = 24
+        // Umbral alpha > 0.05 (13 / 255) para incluir contornos finos (p. ej. mangos de cubiertos).
+        let threshold: UInt8 = 13
         var minX = proxyWidth
         var maxX = -1
         var minCIY = proxyHeight

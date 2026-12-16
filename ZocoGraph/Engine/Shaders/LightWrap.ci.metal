@@ -8,9 +8,9 @@ namespace coreimage {
 
 /// Shader Metal personalizado de Light Wrap para ZocoGraph.
 ///
-/// Mezcla entre 0% y 3% (rango recomendado 1%–3%) del color dominante del fondo
-/// exclusivamente en los píxeles perimetrales de la máscara del producto para
-/// armonizar la iluminación con el entorno sin contaminar el interior del objeto.
+/// Mezcla entre 0% y 3% (rango recomendado 1%–3% según AGENTS.md) del color dominante
+/// del fondo exclusivamente en los píxeles perimetrales de la máscara del producto,
+/// usando un muestreo suave de doble anillo para una caída orgánica sin bandas.
 ///
 /// Sistema de coordenadas:
 /// - `dest.coord()` y `sampler.coord()` operan en el espacio de trabajo de CoreImage
@@ -32,8 +32,6 @@ float4 lightWrapKernel(
         return src;
     }
 
-    // Muestreo radial de 8 direcciones alrededor del píxel actual para detectar
-    // proximidad al borde exterior de la máscara del producto.
     const float diag = 0.70710678f;
     float2 offsets[8] = {
         float2( 1.0f,  0.0f),
@@ -46,17 +44,21 @@ float4 lightWrapKernel(
         float2(-diag, -diag)
     };
 
-    float neighborAlphaSum = 0.0f;
+    // Doble anillo concéntrico (0.5x y 1.0x wrapWidth) para una transición perimetral suave.
+    float innerSum = 0.0f;
+    float outerSum = 0.0f;
+    float halfWidth = wrapWidth * 0.5f;
+
     for (int i = 0; i < 8; i++) {
-        float2 sampleCoord = coord + offsets[i] * wrapWidth;
-        float nAlpha = clamp(mask.sample(mask.transform(sampleCoord)).r, 0.0f, 1.0f);
-        neighborAlphaSum += nAlpha;
+        float2 innerCoord = coord + offsets[i] * halfWidth;
+        float2 outerCoord = coord + offsets[i] * wrapWidth;
+        innerSum += clamp(mask.sample(mask.transform(innerCoord)).r, 0.0f, 1.0f);
+        outerSum += clamp(mask.sample(mask.transform(outerCoord)).r, 0.0f, 1.0f);
     }
 
-    float avgNeighborAlpha = neighborAlphaSum * 0.125f;
+    float avgNeighborAlpha = (innerSum * 0.6f + outerSum * 0.4f) * 0.125f;
 
-    // `edgeFactor` es alto exclusivamente en el perímetro de la máscara
-    // (donde el píxel actual pertenece al sujeto pero sus vecinos externos tienen alfa < 1).
+    // `edgeFactor` es máximo exclusivamente en el perímetro exterior del sujeto.
     float edgeFactor = clamp((1.0f - avgNeighborAlpha) * centerAlpha, 0.0f, 1.0f);
 
     // Mezcla sutil acotada al 3% máximo según especificación.
